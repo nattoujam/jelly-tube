@@ -1,0 +1,145 @@
+共通:
+  mock:
+    - 関数: Rails.public_path
+      戻り値: { tmpdir: . }
+
+テスト:
+  - describe: Video.valid_title?
+    ケース:
+      - 条件: 通常の文字列のとき
+        引数: { title: foo }
+        期待:
+          - 戻り値: true
+
+      - 条件: '"/" を含むとき'
+        引数: { title: a/b }
+        期待:
+          - 戻り値: false
+
+      - 条件: '"." で始まるとき'
+        引数: { title: .hls }
+        期待:
+          - 戻り値: false
+
+      - 条件: 空文字のとき
+        引数: { title: "" }
+        期待:
+          - 戻り値: false
+
+      - 条件: nil のとき
+        引数: { title: null }
+        期待:
+          - 戻り値: false
+
+  - describe: Video.titles
+    ケース:
+      - 条件: ディレクトリとファイルがあるとき
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [[{ tmpdir: videos/foo }, { tmpdir: videos/bar }, { tmpdir: videos/.upload }]]
+          - 関数: FileUtils.touch
+            引数: [{ tmpdir: videos/note.txt }]
+        期待:
+          - 戻り値: [bar, foo]
+
+  - describe: Video.find
+    ケース:
+      - 条件: title のディレクトリが無いとき
+        引数: { title: foo }
+        期待:
+          - 例外: Video::NotFound
+
+      - 条件: title が "." で始まるとき
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos/.upload }]
+        引数: { title: .upload }
+        期待:
+          - 例外: Video::NotFound
+
+      - 条件: title のディレクトリがあるとき
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos/foo }]
+        引数: { title: foo }
+        期待:
+          - 戻り値: { 属性: { title: foo } }
+
+  - describe: Video#destroy
+    ケース:
+      - 条件: ファイルと tag の関連があるとき
+        対象: { title: foo }
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos/foo }]
+          - 関数: FileUtils.touch
+            引数: [{ tmpdir: videos/foo/source.mp4 }]
+          - DB: tag_video_relation
+            属性: { video_title: foo }
+          - DB: tag_video_relation
+            属性: { video_title: bar }
+        期待:
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo }]
+            戻り値: false
+          - DB: tag_video_relation
+            属性: { video_title: foo }
+            件数: 0
+          - DB: tag_video_relation
+            属性: { video_title: bar }
+            件数: 1
+
+  - describe: Video#store_hls!
+    ケース:
+      - 条件: ブロックが成功したとき
+        対象: { title: foo }
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos/foo }]
+        ブロック:
+          - 関数: FileUtils.touch
+            引数: [{ 参照: ブロックの引数, パス: index.m3u8 }]
+        期待:
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo/hls/index.m3u8 }]
+            戻り値: true
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo/.hls }]
+            戻り値: false
+
+      - 条件: ブロックが失敗したとき
+        対象: { title: foo }
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos/foo }]
+        ブロック:
+          - 例外: RuntimeError
+        期待:
+          - 例外: RuntimeError
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo/hls/index.m3u8 }]
+            戻り値: false
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo/.hls }]
+            戻り値: false
+
+      - 条件: 前の hls があるとき
+        対象: { title: foo }
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos/foo/hls }]
+          - 関数: FileUtils.touch
+            引数: [{ tmpdir: videos/foo/hls/old.m3u8 }]
+        ブロック:
+          - 関数: FileUtils.touch
+            引数: [{ 参照: ブロックの引数, パス: index.m3u8 }]
+        期待:
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo/hls/index.m3u8 }]
+            戻り値: true
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo/hls/old.m3u8 }]
+            戻り値: false
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo/.hls }]
+            戻り値: false

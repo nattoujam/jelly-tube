@@ -1,0 +1,53 @@
+テスト:
+  - describe: M3u8ConverterJob#perform
+    ケース:
+      - 条件: 動画があるとき
+        mock:
+          - 関数: Video.find
+            戻り値: { mock: Video }
+        引数: { title: foo }
+        期待:
+          - 関数: Video.find
+            引数: [foo]
+            回数: 1
+          - 関数: Video#store_hls!
+            回数: 1
+
+      - 条件: store_hls! がブロックを呼んだとき
+        mock:
+          - 関数: Video.find
+            引数: [foo]
+            戻り値: { mock: Video }
+          - 関数: Video#source_path
+            戻り値: foo/source.mp4
+          - 関数: Video#store_hls!
+            ブロックに渡す: work
+        引数: { title: foo }
+        期待:
+          - 関数: Kernel#system
+            引数:
+              - ffmpeg
+              - -i
+              - foo/source.mp4
+              - -c:v
+              - copy
+              - -c:a
+              - copy
+              - -f
+              - hls
+              - -hls_time
+              - "9"
+              - -hls_playlist_type
+              - vod
+              - work/index.m3u8
+            キーワード引数: { exception: true }
+            回数: 1
+
+      - 条件: 動画が無いとき
+        mock:
+          - 関数: Video.find
+            引数: [foo]
+            例外: Video::NotFound
+        引数: { title: foo }
+        期待:
+          - 例外: Video::NotFound

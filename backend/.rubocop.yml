@@ -1,0 +1,10 @@
+plugins:
+  - rubocop-rspec
+
+RSpec/ContextWording:
+  AllowedPatterns:
+    - とき$
+
+Metrics/BlockLength:
+  Exclude:
+    - 'spec/**/*_spec.rb'

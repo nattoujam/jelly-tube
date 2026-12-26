@@ -1,0 +1,34 @@
+テスト:
+  - describe: Tag#save
+    ケース:
+      - 条件: 新しい name のとき
+        対象: { name: music }
+        期待:
+          - 戻り値: true
+          - エラー: {}
+
+      - 条件: 同じ name の tag があるとき
+        事前:
+          - DB: tag
+            属性: { name: music }
+        対象: { name: music }
+        期待:
+          - 戻り値: false
+          - エラー: { name: taken }
+
+  - describe: Tag#destroy
+    ケース:
+      - 条件: 動画との関連があるとき
+        対象: { DB: tag }
+        事前:
+          - DB: tag_video_relation
+            属性: { tag: { 参照: 対象 } }
+          - DB: tag_video_relation
+            属性: { video_title: other }
+        期待:
+          - DB: tag_video_relation
+            属性: { tag: { 参照: 対象 } }
+            件数: 0
+          - DB: tag_video_relation
+            属性: { video_title: other }
+            件数: 1
