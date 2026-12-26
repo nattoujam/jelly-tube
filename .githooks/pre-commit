@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+git diff --cached --quiet -- backend && exit 0
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+git ls-files -z -- backend | git checkout-index -z --stdin --prefix="$work/"
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+
+cd "$work"
+cp -R backend/spec committed
+{ grep -rlZ --include='*_spec.rb' '^# GENERATED FROM ' backend/spec || true; } | xargs -0 -r rm --
+
+export RAILS_ENV=test DB_HOST="${DB_HOST:-localhost}" DB_USERNAME="${DB_USERNAME:-root}" DB_PASSWORD="${DB_PASSWORD:-}"
+if ! (cd backend && bin/rails spec:generate) >&2; then
+  echo 'pre-commit: 仕様から RSpec を生成できない。' >&2
+  exit 1
+fi
+
+mv backend/spec generated
+if ! diff -ru committed generated >&2; then
+  cat >&2 <<'MESSAGE'
+pre-commit: コミットする RSpec が、仕様から生成したものと一致しない。
+backend/ で RAILS_ENV=test bin/rails spec:generate を実行し、仕様と RSpec を一緒に git add する。
+仕様を消したときは、生成された RSpec も消す。
+MESSAGE
+  exit 1
+fi
