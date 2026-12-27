@@ -2,8 +2,10 @@ x-backend: &backend
   build: ./backend
   image: jelly-tube/backend
   depends_on:
-    - db
-    - redis
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_started
   environment:
     URL: ${URL:?}
     FRONTEND_PORT: ${FRONTEND_PORT:?}
@@ -41,6 +43,14 @@ services:
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?}
       MARIADB_AUTO_UPGRADE: 1
+    healthcheck:
+      # ほかの検査は volume の中の専用ユーザーでの認証が要り、そのユーザーが無い volume では通らないため、--connect だけにする
+      test: ["CMD", "healthcheck.sh", "--connect"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      # 初期化やバージョンアップに時間がかかっても、その間は失敗に数えない
+      start_period: 5m
     ports:
       - 127.0.0.1:3306:3306
     volumes:
