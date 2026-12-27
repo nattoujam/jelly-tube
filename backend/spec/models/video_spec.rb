@@ -11,68 +11,128 @@ RSpec.describe Video, :aggregate_failures, type: :model do
 
   after { FileUtils.remove_entry(tmpdir) }
 
-  describe '.titles' do
-    subject(:result) { described_class.titles }
+  describe '.import' do
+    subject(:result) { described_class.import }
 
-    context 'ディレクトリとファイルがあるとき' do
+    context '登録していないディレクトリがあるとき' do
       before do
-        FileUtils.mkdir_p([tmpdir.join('videos/foo'), tmpdir.join('videos/bar'), tmpdir.join('videos/.upload')])
+        FileUtils.mkdir_p([tmpdir.join('videos/foo'), tmpdir.join('videos/Foo'), tmpdir.join('videos/.upload')])
         FileUtils.touch(tmpdir.join('videos/note.txt'))
       end
 
       specify do
-        expect(result.size).to eq(2)
-        expect(result[0]).to eq('bar')
-        expect(result[1]).to eq('foo')
+        result
+        expect(described_class.count).to eq(2)
+        expect(described_class.where(title: 'foo').count).to eq(1)
+        expect(described_class.where(title: 'Foo').count).to eq(1)
+      end
+    end
+
+    context 'ディレクトリのある動画と、ディレクトリの無い動画を登録しているとき' do
+      before do
+        FileUtils.mkdir_p(tmpdir.join('videos/foo'))
+        create(:video, :tagged, title: 'foo')
+        create(:video, :tagged, title: 'gone')
+      end
+
+      specify do
+        result
+        expect(described_class.count).to eq(1)
+        expect(described_class.where(title: 'foo').count).to eq(1)
+        expect(TagVideoRelation.count).to eq(1)
+      end
+    end
+
+    context '動画のディレクトリが 1 つも無いとき' do
+      before do
+        FileUtils.mkdir_p(tmpdir.join('videos/.upload'))
+        create(:video, :tagged, title: 'foo')
+      end
+
+      specify do
+        expect { result }.to raise_error(ActiveRecord::RecordNotFound)
+        expect(described_class.count).to eq(1)
+        expect(TagVideoRelation.count).to eq(1)
+      end
+    end
+
+    context '動画の置き場所が無いとき' do
+      before { create(:video, title: 'foo') }
+
+      specify do
+        expect { result }.to raise_error(ActiveRecord::RecordNotFound)
+        expect(described_class.count).to eq(1)
       end
     end
   end
 
-  describe '.find' do
-    subject(:result) { described_class.find(title) }
+  describe '#save' do
+    subject(:result) { video.save }
 
-    context 'title のディレクトリが無いとき' do
-      let(:title) { 'foo' }
+    context '新しい title のとき' do
+      let(:video) { build(:video, title: 'foo') }
 
-      it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
+      specify do
+        expect(result).to be(true)
+        expect(video.errors).to be_empty
+      end
     end
 
-    context 'title が "." で始まるとき' do
-      let(:title) { '.upload' }
+    context '同じ title の動画があるとき' do
+      let(:video) { build(:video, title: 'foo') }
 
-      before { FileUtils.mkdir_p(tmpdir.join('videos/.upload')) }
+      before { create(:video, title: 'foo') }
 
-      it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
+      specify do
+        expect(result).to be(false)
+        expect(video.errors).to be_of_kind(:title, :taken)
+      end
     end
 
-    context 'title が "/" を含むとき' do
-      let(:title) { 'a/b' }
+    context '大文字小文字だけが違う title の動画があるとき' do
+      let(:video) { build(:video, title: 'foo') }
 
-      before { FileUtils.mkdir_p(tmpdir.join('videos/a/b')) }
+      before { create(:video, title: 'Foo') }
 
-      it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
+      it { expect(result).to be(true) }
     end
 
     context 'title が空文字のとき' do
-      let(:title) { '' }
+      let(:video) { build(:video, title: '') }
 
-      before { FileUtils.mkdir_p(tmpdir.join('videos')) }
-
-      it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
+      specify do
+        expect(result).to be(false)
+        expect(video.errors).to be_of_kind(:title, :blank)
+      end
     end
 
-    context 'title が nil のとき' do
-      let(:title) { nil }
+    context 'title が "/" を含むとき' do
+      let(:video) { build(:video, title: 'a/b') }
 
-      it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
+      specify do
+        expect(result).to be(false)
+        expect(video.errors).to be_of_kind(:title, :invalid)
+      end
     end
 
-    context 'title のディレクトリがあるとき' do
-      let(:title) { 'foo' }
+    context 'title が "." で始まるとき' do
+      let(:video) { build(:video, title: '.upload') }
 
-      before { FileUtils.mkdir_p(tmpdir.join('videos/foo')) }
+      specify do
+        expect(result).to be(false)
+        expect(video.errors).to be_of_kind(:title, :invalid)
+      end
+    end
+  end
 
-      it { expect(result).to have_attributes(title: 'foo') }
+  describe '#update!' do
+    subject(:result) { video.update!(attributes) }
+
+    context 'title を変えるとき' do
+      let(:video) { create(:video, title: 'foo') }
+      let(:attributes) { { title: 'bar' } }
+
+      it { expect { result }.to raise_error(ActiveRecord::ReadonlyAttributeError) }
     end
   end
 
@@ -80,62 +140,43 @@ RSpec.describe Video, :aggregate_failures, type: :model do
     subject(:result) { video.destroy }
 
     context 'ファイルと tag の関連があるとき' do
-      let(:video) { described_class.new(title: 'foo') }
+      let(:video) { create(:video, :tagged, title: 'foo') }
 
       before do
-        FileUtils.mkdir_p(tmpdir.join('videos/foo'))
+        FileUtils.mkdir_p([tmpdir.join('videos/foo'), tmpdir.join('videos/bar')])
         FileUtils.touch(tmpdir.join('videos/foo/source.mp4'))
-        create(:tag_video_relation, video_title: 'foo')
-        create(:tag_video_relation, video_title: 'bar')
+        create(:video, :tagged, title: 'bar')
       end
 
       specify do
         result
         expect(File.exist?(tmpdir.join('videos/foo'))).to be(false)
-        expect(TagVideoRelation.where(video_title: 'foo').count).to eq(0)
-        expect(TagVideoRelation.where(video_title: 'bar').count).to eq(1)
+        expect(File.exist?(tmpdir.join('videos/bar'))).to be(true)
+        expect(described_class.where(title: 'foo').count).to eq(0)
+        expect(TagVideoRelation.count).to eq(1)
       end
     end
+  end
+
+  describe '#source_path' do
+    subject(:result) { video.source_path }
 
     context 'title が ".." のとき' do
-      let(:video) { described_class.new(title: '..') }
+      let(:video) { build(:video, title: '..') }
 
-      before do
-        FileUtils.mkdir_p(tmpdir.join('videos'))
-        FileUtils.touch([tmpdir.join('videos/note.txt'), tmpdir.join('outside.txt')])
-      end
-
-      specify do
-        expect { result }.to raise_error(ArgumentError)
-        expect(File.exist?(tmpdir.join('videos/note.txt'))).to be(true)
-        expect(File.exist?(tmpdir.join('outside.txt'))).to be(true)
-      end
+      it { expect { result }.to raise_error(ArgumentError) }
     end
 
     context 'title が空文字のとき' do
-      let(:video) { described_class.new(title: '') }
+      let(:video) { build(:video, title: '') }
 
-      before do
-        FileUtils.mkdir_p(tmpdir.join('videos'))
-        FileUtils.touch([tmpdir.join('videos/note.txt'), tmpdir.join('outside.txt')])
-      end
-
-      specify do
-        expect { result }.to raise_error(ArgumentError)
-        expect(File.exist?(tmpdir.join('videos/note.txt'))).to be(true)
-        expect(File.exist?(tmpdir.join('outside.txt'))).to be(true)
-      end
+      it { expect { result }.to raise_error(ArgumentError) }
     end
 
     context 'title が "a/../b" のとき' do
-      let(:video) { described_class.new(title: 'a/../b') }
+      let(:video) { build(:video, title: 'a/../b') }
 
-      before { FileUtils.mkdir_p([tmpdir.join('videos/a'), tmpdir.join('videos/b')]) }
-
-      specify do
-        expect { result }.to raise_error(ArgumentError)
-        expect(File.exist?(tmpdir.join('videos/b'))).to be(true)
-      end
+      it { expect { result }.to raise_error(ArgumentError) }
     end
   end
 
@@ -143,7 +184,7 @@ RSpec.describe Video, :aggregate_failures, type: :model do
     subject(:result) { video.store_hls!(&block) }
 
     context 'ブロックが成功したとき' do
-      let(:video) { described_class.new(title: 'foo') }
+      let(:video) { build(:video, title: 'foo') }
       let(:block) { ->(argument) { FileUtils.touch(File.join(argument, 'index.m3u8')) } }
 
       before { FileUtils.mkdir_p(tmpdir.join('videos/foo')) }
@@ -156,7 +197,7 @@ RSpec.describe Video, :aggregate_failures, type: :model do
     end
 
     context 'ブロックが失敗したとき' do
-      let(:video) { described_class.new(title: 'foo') }
+      let(:video) { build(:video, title: 'foo') }
       let(:block) { ->(*) { raise RuntimeError } }
 
       before { FileUtils.mkdir_p(tmpdir.join('videos/foo')) }
@@ -169,7 +210,7 @@ RSpec.describe Video, :aggregate_failures, type: :model do
     end
 
     context '前の hls があるとき' do
-      let(:video) { described_class.new(title: 'foo') }
+      let(:video) { build(:video, title: 'foo') }
       let(:block) { ->(argument) { FileUtils.touch(File.join(argument, 'index.m3u8')) } }
 
       before do

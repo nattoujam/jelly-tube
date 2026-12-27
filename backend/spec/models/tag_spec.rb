@@ -36,13 +36,14 @@ RSpec.describe Tag, :aggregate_failures, type: :model do
 
       before do
         create(:tag_video_relation, tag: tag)
-        create(:tag_video_relation, video_title: 'other')
+        create(:tag_video_relation)
       end
 
       specify do
         result
         expect(TagVideoRelation.where(tag: tag).count).to eq(0)
-        expect(TagVideoRelation.where(video_title: 'other').count).to eq(1)
+        expect(TagVideoRelation.count).to eq(1)
+        expect(Video.count).to eq(2)
       end
     end
   end

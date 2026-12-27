@@ -16,7 +16,7 @@ module Types
     end
 
     def videos
-      Video.all
+      Video.order(:title)
     end
 
     def tags

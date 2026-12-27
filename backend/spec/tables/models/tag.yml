@@ -24,11 +24,11 @@
           - DB: tag_video_relation
             属性: { tag: { 参照: 対象 } }
           - DB: tag_video_relation
-            属性: { video_title: other }
         期待:
           - DB: tag_video_relation
             属性: { tag: { 参照: 対象 } }
             件数: 0
           - DB: tag_video_relation
-            属性: { video_title: other }
             件数: 1
+          - DB: video
+            件数: 2

@@ -10,14 +10,14 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_27_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_000000) do
   create_table "tag_video_relations", charset: "utf8mb4", collation: "utf8mb4_bin", force: :cascade do |t|
     t.bigint "tag_id", null: false
-    t.string "video_title", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "video_id", null: false
     t.index ["tag_id"], name: "index_tag_video_relations_on_tag_id"
-    t.index ["video_title", "tag_id"], name: "index_tag_video_relations_on_video_title_and_tag_id", unique: true
+    t.index ["video_id", "tag_id"], name: "index_tag_video_relations_on_video_id_and_tag_id", unique: true
   end
 
   create_table "tags", charset: "utf8mb3", collation: "utf8mb3_uca1400_ai_ci", force: :cascade do |t|
@@ -38,5 +38,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_000000) do
     t.index ["uid", "provider"], name: "index_users_on_uid_and_provider", unique: true
   end
 
+  create_table "videos", charset: "utf8mb4", collation: "utf8mb4_bin", force: :cascade do |t|
+    t.string "title", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["title"], name: "index_videos_on_title", unique: true
+  end
+
   add_foreign_key "tag_video_relations", "tags"
+  add_foreign_key "tag_video_relations", "videos"
 end

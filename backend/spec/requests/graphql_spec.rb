@@ -18,9 +18,14 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
     tmpdir.join('videos')
   end
 
-  def place_video(title, files: ['source.mp4', 'thumbnail.jpg'])
+  def place_directory(title, files: ['source.mp4', 'thumbnail.jpg'])
     FileUtils.mkdir_p(videos_dir.join(title))
     files.each { |name| videos_dir.join(title, name).write(name) }
+  end
+
+  def create_video(title, files: ['source.mp4', 'thumbnail.jpg'], tags: [])
+    place_directory(title, files: files)
+    create(:video, title: title, tags: tags)
   end
 
   def post_graphql(query, variables = {})
@@ -98,38 +103,60 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
 
   describe 'videos query' do
     context '動画があるとき' do
-      before do
-        place_video('bar', files: [])
-        place_video('foo')
-        post_graphql('{ videos { id title m3u8Path videoPath thumbnailPath } }')
-      end
+      let!(:foo) { create_video('foo') }
+      let!(:bar) { create_video('bar', files: []) }
 
-      it 'ファイルの無い動画を、パスを null にして先に返す' do
+      before { post_graphql('{ videos { id title m3u8Path videoPath thumbnailPath } }') }
+
+      it 'ファイルの無い動画を、パスを null にして title の順に返す' do
         expect(data('videos').size).to eq(2)
         expect(data('videos', 0)).to eq(
-          'id' => 'bar', 'title' => 'bar', 'm3u8Path' => nil, 'videoPath' => nil, 'thumbnailPath' => nil
+          'id' => bar.id.to_s, 'title' => 'bar', 'm3u8Path' => nil, 'videoPath' => nil, 'thumbnailPath' => nil
         )
       end
 
       it 'ファイルのある動画を、公開パスと一緒に返す' do
         expect(data('videos').size).to eq(2)
-        expect(data('videos', 1)).to include('id' => 'foo', 'title' => 'foo', 'm3u8Path' => nil)
+        expect(data('videos', 1)).to include('id' => foo.id.to_s, 'title' => 'foo', 'm3u8Path' => nil)
         expect(data('videos', 1, 'videoPath')).to eq('/videos/foo/source.mp4')
         expect(data('videos', 1, 'thumbnailPath')).to eq('/videos/foo/thumbnail.jpg')
       end
     end
   end
 
-  describe 'videos query の一覧に出す title' do
-    context '手で置いた、末尾に空白があるディレクトリがあるとき' do
+  describe 'importVideos mutation' do
+    let(:query) { 'mutation { importVideos(input: {}) { videos { title tags { name } } } }' }
+
+    context '手で置いた動画と、手で消した動画があるとき' do
       before do
-        place_video('foo ')
-        post_graphql('{ videos { id } }')
+        create_video('foo', tags: [create(:tag, name: 'music')])
+        create(:video, title: 'gone')
+        place_directory('bar')
+        post_graphql(query)
       end
 
-      it '一覧に出す' do
-        expect(data('videos').size).to eq(1)
-        expect(data('videos', 0)).to eq('id' => 'foo ')
+      it '取り込んだ後の一覧を返す' do
+        expect(data('importVideos', 'videos').size).to eq(2)
+        expect(data('importVideos', 'videos', 0)).to eq('title' => 'bar', 'tags' => [])
+        expect(data('importVideos', 'videos', 1)).to eq('title' => 'foo', 'tags' => [{ 'name' => 'music' }])
+      end
+
+      it 'ディレクトリの中身を変えない' do
+        expect(videos_dir.join('foo/source.mp4').read).to eq('source.mp4')
+        expect(videos_dir.join('bar/source.mp4').read).to eq('source.mp4')
+      end
+    end
+
+    context '動画のディレクトリが 1 つも無いとき' do
+      before do
+        create(:video, title: 'foo')
+        post_graphql(query)
+      end
+
+      it 'NOT_FOUND を返し、動画を消さない' do
+        expect(errors.size).to eq(1)
+        expect(errors[0].dig('extensions', 'code')).to eq('NOT_FOUND')
+        expect(Video.count).to eq(1)
       end
     end
   end
@@ -139,9 +166,8 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
 
     context '動画があるとき' do
       before do
-        place_video('foo')
-        create(:tag_video_relation, tag: create(:tag, name: 'music'), video_title: 'foo')
-        post_graphql(query, id: 'foo')
+        video = create_video('foo', tags: [create(:tag, name: 'music')])
+        post_graphql(query, id: video.id)
       end
 
       it '動画を返す' do
@@ -160,10 +186,10 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
 
     context 'hls/index.m3u8 があるとき' do
       before do
-        place_video('foo')
+        video = create_video('foo')
         FileUtils.mkdir_p(videos_dir.join('foo/hls'))
         FileUtils.touch(videos_dir.join('foo/hls/index.m3u8'))
-        post_graphql(query, id: 'foo')
+        post_graphql(query, id: video.id)
       end
 
       it 'm3u8Path を返す' do
@@ -172,11 +198,10 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
     end
 
     context '動画が無いとき' do
-      before { post_graphql(query, id: 'foo') }
+      before { post_graphql(query, id: '0') }
 
       it 'NOT_FOUND を返す' do
         expect(errors.size).to eq(1)
-        expect(errors[0]['message']).to eq('video not found: foo')
         expect(errors[0].dig('extensions', 'code')).to eq('NOT_FOUND')
       end
     end
@@ -188,13 +213,11 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
       let!(:game) { create(:tag, name: 'game') }
 
       before do
-        place_video('foo')
-        create(:tag_video_relation, tag: music, video_title: 'foo')
-        create(:tag_video_relation, tag: music, video_title: 'gone')
+        create(:video, tags: [music])
         post_graphql('{ tags { id name videoCount } }')
       end
 
-      it '実在する動画の数と一緒に返す' do
+      it '動画の数と一緒に返す' do
         tags = data('tags').sort_by { |tag| tag['id'].to_i }
         expect(tags.size).to eq(2)
         expect(tags[0]).to eq('id' => music.id.to_s, 'name' => 'music', 'videoCount' => 1)
@@ -210,7 +233,8 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
       before { post_create_video(movie: 'movie.MP4', thumbnail: 'image.JPG', tag_ids: [tag.id.to_s]) }
 
       it '作った動画を返す' do
-        expect(data('createVideo', 'video', 'id')).to eq('foo')
+        expect(Video.count).to eq(1)
+        expect(data('createVideo', 'video', 'id')).to eq(Video.find_by!(title: 'foo').id.to_s)
         expect(data('createVideo', 'video', 'videoPath')).to eq('/videos/foo/source.mp4')
         expect(data('createVideo', 'video', 'thumbnailPath')).to eq('/videos/foo/thumbnail.jpg')
       end
@@ -226,52 +250,34 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
       end
 
       it '変換 job を enqueue する' do
-        expect(M3u8ConverterJob).to have_received(:perform_later).with('foo').once
-      end
-    end
-
-    context '同じ title の古い tag の関連が残っているとき' do
-      let(:tag) { create(:tag, name: 'music') }
-
-      before do
-        create(:tag_video_relation, tag: tag, video_title: 'foo')
-        create(:tag_video_relation, tag: create(:tag, name: 'game'), video_title: 'foo')
-        post_create_video(tag_ids: [tag.id.to_s])
-      end
-
-      it '指定した tag だけを付けて作る' do
-        expect(data('createVideo', 'video', 'tags').size).to eq(1)
-        expect(data('createVideo', 'video', 'tags', 0)).to eq('id' => tag.id.to_s, 'name' => 'music')
+        expect(M3u8ConverterJob).to have_received(:perform_later).with(Video.find_by!(title: 'foo')).once
       end
     end
 
     context 'title の末尾に空白があり、空白を除いた title の動画があるとき' do
-      before do
-        place_video('foo')
-        create(:tag_video_relation, video_title: 'foo')
-        post_create_video(title: 'foo ')
-      end
+      let!(:foo) { create_video('foo', tags: [create(:tag)]) }
+
+      before { post_create_video(title: 'foo ') }
 
       it 'INVALID を返し、元の動画の tag の関連を残す' do
         expect(errors.size).to eq(1)
         expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
-        expect(TagVideoRelation.where(video_title: 'foo').count).to eq(1)
+        expect(videos_dir.join('foo ')).not_to exist
+        expect(TagVideoRelation.where(video: foo).count).to eq(1)
       end
     end
 
     context 'ファイルの移動に失敗するとき' do
-      let!(:relation) { create(:tag_video_relation, video_title: 'foo') }
-
       before do
         allow(FileUtils).to receive(:mv).and_raise(Errno::EACCES)
-        post_create_video
+        post_create_video(tag_ids: [create(:tag).id.to_s])
       end
 
-      it 'ディレクトリを残さず、古い関連を戻し、job を enqueue しない' do
+      it 'ディレクトリも動画も残さず、job を enqueue しない' do
         expect(response).to have_http_status(:internal_server_error)
         expect(videos_dir.join('foo')).not_to exist
-        expect(TagVideoRelation.where(video_title: 'foo').count).to eq(1)
-        expect(TagVideoRelation.where(id: relation.id).count).to eq(1)
+        expect(Video.count).to eq(0)
+        expect(TagVideoRelation.count).to eq(0)
         expect(M3u8ConverterJob).not_to have_received(:perform_later)
       end
     end
@@ -361,8 +367,7 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
       let(:music) { create(:tag, name: 'music') }
 
       before do
-        place_video('foo')
-        create(:tag_video_relation, tag: music, video_title: 'foo')
+        create_video('foo', tags: [music])
         post_create_video(tag_ids: [create(:tag, name: 'game').id.to_s])
       end
 
@@ -376,8 +381,22 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
         expect(videos_dir.join('foo/source.mp4').read).to eq('source.mp4')
         expect(videos_dir.join('foo/thumbnail.jpg').read).to eq('thumbnail.jpg')
         expect(TagVideoRelation.count).to eq(1)
-        expect(TagVideoRelation.where(video_title: 'foo', tag: music).count).to eq(1)
+        expect(Video.find_by!(title: 'foo').tags).to contain_exactly(music)
         expect(M3u8ConverterJob).not_to have_received(:perform_later)
+      end
+    end
+
+    context '手で置いて、まだ取り込んでいない同じタイトルの動画があるとき' do
+      before do
+        place_directory('foo')
+        post_create_video
+      end
+
+      it 'INVALID を返し、元のファイルを変えない' do
+        expect(errors.size).to eq(1)
+        expect(errors[0]['message']).to eq('Validation failed: Title has already been taken')
+        expect(videos_dir.join('foo/source.mp4').read).to eq('source.mp4')
+        expect(Video.count).to eq(0)
       end
     end
 
@@ -406,19 +425,19 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
     let(:query) { 'mutation($id: ID!) { deleteVideo(input: { id: $id }) { id } }' }
 
     context '動画があるとき' do
-      before do
-        place_video('foo')
-        post_graphql(query, id: 'foo')
-      end
+      let!(:video) { create_video('foo') }
+
+      before { post_graphql(query, id: video.id) }
 
       it '動画を削除する' do
-        expect(data('deleteVideo', 'id')).to eq('foo')
+        expect(data('deleteVideo', 'id')).to eq(video.id.to_s)
         expect(videos_dir.join('foo')).not_to exist
+        expect(Video.count).to eq(0)
       end
     end
 
     context '動画が無いとき' do
-      before { post_graphql(query, id: 'foo') }
+      before { post_graphql(query, id: '0') }
 
       it 'NOT_FOUND を返す' do
         expect(errors.size).to eq(1)
@@ -431,19 +450,18 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
     let(:query) { 'mutation($id: ID!) { convertStreamingVideo(input: { videoId: $id }) { id } }' }
 
     context '動画があるとき' do
-      before do
-        place_video('foo')
-        post_graphql(query, id: 'foo')
-      end
+      let!(:video) { create_video('foo') }
+
+      before { post_graphql(query, id: video.id) }
 
       it '変換 job を enqueue する' do
-        expect(data('convertStreamingVideo', 'id')).to eq('foo')
-        expect(M3u8ConverterJob).to have_received(:perform_later).with('foo').once
+        expect(data('convertStreamingVideo', 'id')).to eq(video.id.to_s)
+        expect(M3u8ConverterJob).to have_received(:perform_later).with(video).once
       end
     end
 
     context '動画が無いとき' do
-      before { post_graphql(query, id: 'foo') }
+      before { post_graphql(query, id: '0') }
 
       it 'NOT_FOUND を返し、job を enqueue しない' do
         expect(errors.size).to eq(1)

@@ -4,127 +4,154 @@
       戻り値: { tmpdir: . }
 
 テスト:
-  - describe: Video.titles
+  - describe: Video.import
     ケース:
-      - 条件: ディレクトリとファイルがあるとき
+      - 条件: 登録していないディレクトリがあるとき
         事前:
           - 関数: FileUtils.mkdir_p
-            引数: [[{ tmpdir: videos/foo }, { tmpdir: videos/bar }, { tmpdir: videos/.upload }]]
+            引数: [[{ tmpdir: videos/foo }, { tmpdir: videos/Foo }, { tmpdir: videos/.upload }]]
           - 関数: FileUtils.touch
             引数: [{ tmpdir: videos/note.txt }]
         期待:
-          - 戻り値: [bar, foo]
+          - DB: video
+            件数: 2
+          - DB: video
+            属性: { title: foo }
+            件数: 1
+          - DB: video
+            属性: { title: Foo }
+            件数: 1
 
-  - describe: Video.find
-    ケース:
-      - 条件: title のディレクトリが無いとき
-        引数: { title: foo }
-        期待:
-          - 例外: ActiveRecord::RecordNotFound
-
-      - 条件: title が "." で始まるとき
-        事前:
-          - 関数: FileUtils.mkdir_p
-            引数: [{ tmpdir: videos/.upload }]
-        引数: { title: .upload }
-        期待:
-          - 例外: ActiveRecord::RecordNotFound
-
-      - 条件: title が "/" を含むとき
-        事前:
-          - 関数: FileUtils.mkdir_p
-            引数: [{ tmpdir: videos/a/b }]
-        引数: { title: a/b }
-        期待:
-          - 例外: ActiveRecord::RecordNotFound
-
-      - 条件: title が空文字のとき
-        事前:
-          - 関数: FileUtils.mkdir_p
-            引数: [{ tmpdir: videos }]
-        引数: { title: "" }
-        期待:
-          - 例外: ActiveRecord::RecordNotFound
-
-      - 条件: title が nil のとき
-        引数: { title: null }
-        期待:
-          - 例外: ActiveRecord::RecordNotFound
-
-      - 条件: title のディレクトリがあるとき
+      - 条件: ディレクトリのある動画と、ディレクトリの無い動画を登録しているとき
         事前:
           - 関数: FileUtils.mkdir_p
             引数: [{ tmpdir: videos/foo }]
-        引数: { title: foo }
+          - DB: video
+            属性: { trait: tagged, title: foo }
+          - DB: video
+            属性: { trait: tagged, title: gone }
         期待:
-          - 戻り値: { 属性: { title: foo } }
+          - DB: video
+            件数: 1
+          - DB: video
+            属性: { title: foo }
+            件数: 1
+          - DB: tag_video_relation
+            件数: 1
+
+      - 条件: 動画のディレクトリが 1 つも無いとき
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos/.upload }]
+          - DB: video
+            属性: { trait: tagged, title: foo }
+        期待:
+          - 例外: ActiveRecord::RecordNotFound
+          - DB: video
+            件数: 1
+          - DB: tag_video_relation
+            件数: 1
+
+      - 条件: 動画の置き場所が無いとき
+        事前:
+          - DB: video
+            属性: { title: foo }
+        期待:
+          - 例外: ActiveRecord::RecordNotFound
+          - DB: video
+            件数: 1
+
+  - describe: Video#save
+    ケース:
+      - 条件: 新しい title のとき
+        対象: { title: foo }
+        期待:
+          - 戻り値: true
+          - エラー: {}
+
+      - 条件: 同じ title の動画があるとき
+        対象: { title: foo }
+        事前:
+          - DB: video
+            属性: { title: foo }
+        期待:
+          - 戻り値: false
+          - エラー: { title: taken }
+
+      - 条件: 大文字小文字だけが違う title の動画があるとき
+        対象: { title: foo }
+        事前:
+          - DB: video
+            属性: { title: Foo }
+        期待:
+          - 戻り値: true
+
+      - 条件: title が空文字のとき
+        対象: { title: "" }
+        期待:
+          - 戻り値: false
+          - エラー: { title: blank }
+
+      - 条件: title が "/" を含むとき
+        対象: { title: a/b }
+        期待:
+          - 戻り値: false
+          - エラー: { title: invalid }
+
+      - 条件: title が "." で始まるとき
+        対象: { title: .upload }
+        期待:
+          - 戻り値: false
+          - エラー: { title: invalid }
+
+  - describe: Video#update!
+    ケース:
+      - 条件: title を変えるとき
+        対象: { DB: video, 属性: { title: foo } }
+        引数: { attributes: { title: bar } }
+        期待:
+          - 例外: ActiveRecord::ReadonlyAttributeError
 
   - describe: Video#destroy
     ケース:
       - 条件: ファイルと tag の関連があるとき
-        対象: { title: foo }
+        対象: { DB: video, 属性: { trait: tagged, title: foo } }
         事前:
           - 関数: FileUtils.mkdir_p
-            引数: [{ tmpdir: videos/foo }]
+            引数: [[{ tmpdir: videos/foo }, { tmpdir: videos/bar }]]
           - 関数: FileUtils.touch
             引数: [{ tmpdir: videos/foo/source.mp4 }]
-          - DB: tag_video_relation
-            属性: { video_title: foo }
-          - DB: tag_video_relation
-            属性: { video_title: bar }
+          - DB: video
+            属性: { trait: tagged, title: bar }
         期待:
           - 関数: File.exist?
             引数: [{ tmpdir: videos/foo }]
             戻り値: false
-          - DB: tag_video_relation
-            属性: { video_title: foo }
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/bar }]
+            戻り値: true
+          - DB: video
+            属性: { title: foo }
             件数: 0
           - DB: tag_video_relation
-            属性: { video_title: bar }
             件数: 1
 
+  - describe: Video#source_path
+    ケース:
       - 条件: title が ".." のとき
         対象: { title: .. }
-        事前:
-          - 関数: FileUtils.mkdir_p
-            引数: [{ tmpdir: videos }]
-          - 関数: FileUtils.touch
-            引数: [[{ tmpdir: videos/note.txt }, { tmpdir: outside.txt }]]
         期待:
           - 例外: ArgumentError
-          - 関数: File.exist?
-            引数: [{ tmpdir: videos/note.txt }]
-            戻り値: true
-          - 関数: File.exist?
-            引数: [{ tmpdir: outside.txt }]
-            戻り値: true
 
       - 条件: title が空文字のとき
         対象: { title: "" }
-        事前:
-          - 関数: FileUtils.mkdir_p
-            引数: [{ tmpdir: videos }]
-          - 関数: FileUtils.touch
-            引数: [[{ tmpdir: videos/note.txt }, { tmpdir: outside.txt }]]
         期待:
           - 例外: ArgumentError
-          - 関数: File.exist?
-            引数: [{ tmpdir: videos/note.txt }]
-            戻り値: true
-          - 関数: File.exist?
-            引数: [{ tmpdir: outside.txt }]
-            戻り値: true
 
       - 条件: title が "a/../b" のとき
         対象: { title: a/../b }
-        事前:
-          - 関数: FileUtils.mkdir_p
-            引数: [[{ tmpdir: videos/a }, { tmpdir: videos/b }]]
         期待:
           - 例外: ArgumentError
-          - 関数: File.exist?
-            引数: [{ tmpdir: videos/b }]
-            戻り値: true
 
   - describe: Video#store_hls!
     ケース:

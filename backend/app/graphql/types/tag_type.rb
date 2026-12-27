@@ -9,8 +9,7 @@ module Types
     field :updated_at, GraphQL::Types::ISO8601DateTime, null: false
 
     def video_count
-      context[:video_titles] ||= Video.titles
-      (object.tag_video_relations.pluck(:video_title) & context[:video_titles]).size
+      object.videos.count
     end
   end
 end

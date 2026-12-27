@@ -3,6 +3,6 @@
 FactoryBot.define do
   factory :tag_video_relation do
     tag
-    sequence(:video_title) { |n| "video#{n}" }
+    video
   end
 end

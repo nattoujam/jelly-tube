@@ -4,6 +4,8 @@ module Types
                          description: '新しいVideoを追加'
     field :delete_video, mutation: Mutations::DeleteVideo,
                          description: '指定したVideoを削除'
+    field :import_videos, mutation: Mutations::ImportVideos,
+                          description: 'VIDEOS_DIRに手で置いた動画を追加し、手で消した動画を削除'
     field :convert_streaming_video, mutation: Mutations::ConvertStreamingVideo,
                                     description: 'VideoをStreaming用の形式へ変換'
 

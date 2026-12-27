@@ -126,21 +126,18 @@ end
 `テスト` に、テストする関数（`describe`）とその `ケース` を並べる。`ケース` の 1 つ 1 つには、`条件` と `期待` が必須。
 
 ```yaml
-- describe: Video.find
+- describe: Video.import
   ケース:
-    - 条件: title のディレクトリが無いとき
-      引数: { title: foo }
+    - 条件: 動画の置き場所が無いとき
       期待:
         - 例外: ActiveRecord::RecordNotFound
 ```
 
 ```ruby
-describe '.find' do
-  subject(:result) { described_class.find(title) }
+describe '.import' do
+  subject(:result) { described_class.import }
 
-  context 'title のディレクトリが無いとき' do
-    let(:title) { 'foo' }
-
+  context '動画の置き場所が無いとき' do
     it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
   end
 end
@@ -177,18 +174,19 @@ after { FileUtils.remove_entry(tmpdir) }
 テストする関数に渡す値を、定義の引数名で書く。書く順番は問わない。
 
 ```yaml
-- describe: M3u8ConverterJob#perform
+- describe: Video#update!
   ケース:
-    - 条件: 動画があるとき
-      引数: { title: foo }
+    - 条件: title を変えるとき
+      対象: { DB: video, 属性: { title: foo } }
+      引数: { attributes: { title: bar } }
 ```
 
 ```ruby
-subject(:result) { m3u8_converter_job.perform(title) }
+subject(:result) { video.update!(attributes) }
 
-context '動画があるとき' do
-  let(:m3u8_converter_job) { described_class.new }
-  let(:title) { 'foo' }
+context 'title を変えるとき' do
+  let(:video) { create(:video, title: 'foo') }
+  let(:attributes) { { title: 'bar' } }
 ```
 
 - キーワード引数は `title: title` の形で、可変長引数は配列で書いて `*names` の形で渡る
@@ -203,7 +201,6 @@ context '動画があるとき' do
 | `Tag#save` | `対象: { name: music }` | `let(:tag) { build(:tag, name: 'music') }` |
 | `Tag#save` | `対象: { DB: tag }` | `let(:tag) { create(:tag) }` |
 | `Tag#save` | `対象: { DB: tag, 属性: { name: music } }` | `let(:tag) { create(:tag, name: 'music') }` |
-| `Video#destroy` | `対象: { title: foo }` | `let(:video) { described_class.new(title: 'foo') }` |
 
 - ActiveRecord の model は factory で作られる。`DB` を付けないと、DB には保存されない
 - ActiveModel のモデル（`ActiveModel::Model` を include したクラス）では、属性を `new` にキーワードで渡す
@@ -227,15 +224,15 @@ context '動画があるとき' do
 
 ```yaml
 事前:
-  - DB: tag_video_relation
-    属性: { video_title: foo }
+  - DB: video
+    属性: { title: foo }
   - 関数: FileUtils.mkdir_p
     引数: [{ tmpdir: videos/foo }]
 ```
 
 ```ruby
 before do
-  create(:tag_video_relation, video_title: 'foo')
+  create(:video, title: 'foo')
   FileUtils.mkdir_p(tmpdir.join('videos/foo'))
 end
 ```
@@ -254,11 +251,11 @@ end
 
 | 決めること | YAML | RSpec |
 |---|---|---|
-| 置き換えるだけ（`nil` を返す） | `- 関数: Video.titles` | `allow(Video).to receive(:titles)` |
-| 返す値 | `- { 関数: Video.titles, 戻り値: [foo] }` | `allow(Video).to receive(:titles).and_return(['foo'])` |
-| 受け取るはずの引数 | `- { 関数: Video.find, 引数: [foo] }` | `allow(Video).to receive(:find).with('foo')` |
+| 置き換えるだけ（`nil` を返す） | `- 関数: Video.import` | `allow(Video).to receive(:import)` |
+| 返す値 | `- { 関数: Video.count, 戻り値: 1 }` | `allow(Video).to receive(:count).and_return(1)` |
+| 受け取るはずの引数 | `- { 関数: Video.find, 引数: [1] }` | `allow(Video).to receive(:find).with(1)` |
 | 受け取るはずのキーワード引数 | `- { 関数: Video.create!, キーワード引数: { title: foo } }` | `allow(Video).to receive(:create!).with(title: 'foo')` |
-| 引数なしで呼ばれるはず | `- { 関数: Video.titles, 引数: [] }` | `allow(Video).to receive(:titles).with(no_args)` |
+| 引数なしで呼ばれるはず | `- { 関数: Video.import, 引数: [] }` | `allow(Video).to receive(:import).with(no_args)` |
 | 投げる例外 | `- { 関数: Video.find, 例外: ActiveRecord::RecordNotFound }` | `allow(Video).to receive(:find).and_raise(ActiveRecord::RecordNotFound)` |
 | 続けて呼ぶ関数 | `- { 関数: Rails.cache.read, 引数: [foo], 戻り値: bar }` | `allow(Rails.cache).to receive(:read).with('foo').and_return('bar')` |
 | 渡されたブロックを 1 回呼ぶ | `- { 関数: Video#store_hls!, ブロックに渡す: work }` | `allow(video).to receive(:store_hls!).and_yield('work')` |
@@ -279,7 +276,7 @@ end
 ```yaml
 mock:
   - 関数: Video.find
-    引数: [foo]
+    引数: [1]
     戻り値: { mock: Video }
   - 関数: Video#source_path
     戻り値: foo/source.mp4
@@ -289,12 +286,12 @@ mock:
 let(:video) { instance_double(Video) }
 
 before do
-  allow(Video).to receive(:find).with('foo').and_return(video)
+  allow(Video).to receive(:find).with(1).and_return(video)
   allow(video).to receive(:source_path).and_return('foo/source.mp4')
 end
 ```
 
-`M3u8ConverterJob.set(wait: 60).perform_later(title)` のように、途中の関数に引数を渡すコードや、途中の関数が呼ぶたびに別のオブジェクトを返すコードも、同じように書く。
+`M3u8ConverterJob.set(wait: 60).perform_later(video)` のように、途中の関数に引数を渡すコードや、途中の関数が呼ぶたびに別のオブジェクトを返すコードも、同じように書く。
 
 ```yaml
 mock:
@@ -303,11 +300,12 @@ mock:
     戻り値: { mock: ActiveJob::ConfiguredJob }
 期待:
   - 関数: ActiveJob::ConfiguredJob#perform_later
-    引数: [foo]
+    引数: [{ mock: Video }]
     回数: 1
 ```
 
 ```ruby
+let(:video) { instance_double(Video) }
 let(:active_job_configured_job) { instance_double(ActiveJob::ConfiguredJob) }
 
 before do
@@ -317,7 +315,7 @@ end
 
 specify do
   result
-  expect(active_job_configured_job).to have_received(:perform_later).with('foo').once
+  expect(active_job_configured_job).to have_received(:perform_later).with(video).once
 end
 ```
 
@@ -356,7 +354,7 @@ end
 | 関数が返す値 | `- { 関数: File.exist?, 引数: [{ tmpdir: videos/foo }], 戻り値: false }` | `expect(File.exist?(tmpdir.join('videos/foo'))).to be(false)` |
 | 続けて呼ぶ関数が返す値 | `- { 関数: Rails.cache.exist?, 引数: [foo], 戻り値: true }` | `expect(Rails.cache.exist?('foo')).to be(true)` |
 | 対象の関数が返す値 | `- { 関数: Video#m3u8_path, 戻り値: null }` | `expect(video.m3u8_path).to be_nil` |
-| 関数が投げる例外 | `- { 関数: Video.find, 引数: [foo], 例外: ActiveRecord::RecordNotFound }` | `expect { described_class.find('foo') }.to raise_error(ActiveRecord::RecordNotFound)` |
+| 関数が投げる例外 | `- { 関数: Video.find, 引数: [1], 例外: ActiveRecord::RecordNotFound }` | `expect { described_class.find(1) }.to raise_error(ActiveRecord::RecordNotFound)` |
 
 ### 呼ばれた回数（`関数` と `回数`）
 
@@ -364,7 +362,7 @@ end
 
 | 確かめること | YAML | RSpec |
 |---|---|---|
-| 書いた引数で 1 回呼んだ | `- { 関数: M3u8ConverterJob.perform_later, 引数: [foo], 回数: 1 }` | `expect(M3u8ConverterJob).to have_received(:perform_later).with('foo').once` |
+| 書いた引数で 1 回呼んだ | `- { 関数: M3u8ConverterJob.perform_later, 引数: [{ mock: Video }], 回数: 1 }` | `expect(M3u8ConverterJob).to have_received(:perform_later).with(video).once` |
 | 引数を問わず 3 回呼んだ | `- { 関数: M3u8ConverterJob.perform_later, 回数: 3 }` | `expect(M3u8ConverterJob).to have_received(:perform_later).exactly(3).times` |
 | 呼ばなかった | `- { 関数: M3u8ConverterJob.perform_later, 回数: 0 }` | `expect(M3u8ConverterJob).not_to have_received(:perform_later)` |
 
@@ -378,7 +376,7 @@ end
 
 | 確かめること | YAML | RSpec |
 |---|---|---|
-| 条件に合うレコードの件数 | `- { DB: tag_video_relation, 属性: { video_title: foo }, 件数: 1 }` | `expect(TagVideoRelation.where(video_title: 'foo').count).to eq(1)` |
+| 条件に合うレコードの件数 | `- { DB: video, 属性: { title: foo }, 件数: 1 }` | `expect(Video.where(title: 'foo').count).to eq(1)` |
 | すべてのレコードの件数 | `- { DB: tag, 件数: 0 }` | `expect(Tag.count).to eq(0)` |
 
 `属性` には、カラムか関連の名前を書く。factory の trait は使えない。

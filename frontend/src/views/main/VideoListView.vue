@@ -1,4 +1,14 @@
 <template>
+  <div class="buttons">
+    <button
+      class="button"
+      :class="{ 'is-loading': importLoading }"
+      :disabled="importLoading"
+      @click="() => importVideos()"
+    >
+      Import
+    </button>
+  </div>
   <table class="table">
     <thead>
       <tr>
@@ -103,6 +113,40 @@ const query = provideApolloClient(apolloClient)(() =>
     fetchPolicy: 'cache-and-network'
   }))
 )
+
+const importVideosMutation = gql`
+  mutation importVideosMutation {
+    importVideos(input: {}) {
+      videos {
+        id
+        title
+        m3u8Path
+        tags {
+          id
+          name
+        }
+      }
+    }
+  }
+`
+const {
+  mutate: importVideos,
+  loading: importLoading,
+  onDone: onVideosImported,
+  onError: onVideosImportFailed
+} = useMutation(importVideosMutation, () => ({
+  update: (cache, { data: { importVideos } }) => {
+    cache.writeQuery({ query: videoListQuery, data: { videos: importVideos.videos } })
+  }
+}))
+
+onVideosImported(() => {
+  setBanner('Info', 'Success', 'VIDEOS_DIR の動画を取り込みました.')
+})
+
+onVideosImportFailed((error) => {
+  setBanner('Error', 'Error', String(error))
+})
 
 const deleteVideoMutation = gql`
   mutation deleteVideoMutation($id: ID!) {

@@ -1,51 +1,44 @@
-require 'fileutils'
-require 'tempfile'
-
-class Video
-  include ActiveModel::Model
-  include ActiveModel::Attributes
-  include Video::Storage
-
+# == Schema Information
+#
+# Table name: videos
+#
+#  id         :bigint           not null, primary key
+#  title      :string(255)      not null
+#  created_at :datetime         not null
+#  updated_at :datetime         not null
+#
+# Indexes
+#
+#  index_videos_on_title  (title) UNIQUE
+#
+class Video < ApplicationRecord
   SOURCE_NAME = 'source.mp4'.freeze
   THUMBNAIL_NAME = 'thumbnail.jpg'.freeze
   HLS_DIR = 'hls'.freeze
   PLAYLIST_NAME = 'index.m3u8'.freeze
   UPLOAD_DIR = '.upload'.freeze
 
-  attribute :title, :string
-  attr_writer :source_file, :thumbnail_file
+  has_many :tag_video_relations, dependent: :destroy
+  has_many :tags, through: :tag_video_relations
+
+  # アップロードされたファイル。手で置いたディレクトリを登録するときは渡さない
+  attr_accessor :source_file, :thumbnail_file
+
+  # title はディレクトリ名でもあるため、変えるとファイルを見失う
+  attr_readonly :title
 
   # title をそのままディレクトリ名に使うため、root の外や root 直下の作業用ディレクトリを指す title を受け付けないようにしている
-  validates :title, presence: true
+  validates :title, presence: true, uniqueness: true
   validates :title, format: { without: %r{/} }
   validates :title, format: { without: /\A\./ }
-  # utf8mb4_bin は比較で末尾の空白を無視するため、"foo " を作ると "foo" の tag の関連まで消えてしまう。
-  # 手で置いた既存のディレクトリが一覧から消えないように、作成するときだけ断る
-  validates :title, format: { without: / \z/ }, on: :create
-  validate :title_must_not_be_taken, on: :create
-  validate :files_must_have_saved_extensions, on: :create
+  validate :directory_must_not_exist, :files_must_have_saved_extensions, if: :source_file
+
+  after_create :store_files, if: :source_file
+  after_destroy_commit :remove_files
 
   class << self
     def root
       Rails.public_path.join('videos')
-    end
-
-    def all
-      titles.map { |title| new(title: title) }
-    end
-
-    def find(title)
-      video = new(title: title)
-      raise ActiveRecord::RecordNotFound, "video not found: #{title}" unless video.valid? && video.persisted?
-
-      video
-    end
-
-    def titles
-      return [] unless root.directory?
-
-      names = root.children.select(&:directory?).map { |dir| dir.basename.to_s }
-      names.select { |title| new(title: title).valid? }.sort
     end
 
     # 受け取った動画を rename で root の下へ移せるように、root と同じ filesystem に作る
@@ -54,61 +47,80 @@ class Video
       Tempfile.new('upload', root.join(UPLOAD_DIR))
     end
 
-    def create!(title:, source_file:, thumbnail_file:, tags:)
-      new(title: title, source_file: source_file, thumbnail_file: thumbnail_file).validate!(:create)
+    # 手で置いたディレクトリを登録し、手で消したディレクトリの動画を消す
+    def import
+      titles = directory_titles
+      # root のマウントが外れているときに、すべての動画と tag の関連を消さないため
+      raise ActiveRecord::RecordNotFound, 'no video directories found' if titles.empty?
 
-      dir = root.join(title)
-      TagVideoRelation.transaction do
-        replace_relations(title, tags)
-        move_files(dir, SOURCE_NAME => source_file, THUMBNAIL_NAME => thumbnail_file)
-      rescue StandardError
-        FileUtils.rm_rf(dir)
-        raise
-      end
-
-      new(title: title)
+      find_each { |video| video.destroy! unless video.directory? }
+      titles.each { |title| find_or_create_by!(title: title) }
     end
 
-    # 動画のディレクトリを手で消すと関連だけが残り、同じ title で作り直すと一意制約で失敗するか古い tag が付くため
-    def replace_relations(title, tags)
-      TagVideoRelation.where(video_title: title).delete_all
-      tags.each { |tag| TagVideoRelation.create!(tag: tag, video_title: title) }
-    end
+    private
 
-    def move_files(dir, files)
-      FileUtils.mkdir_p(dir)
-      files.each do |name, file|
-        path = dir.join(name)
-        FileUtils.mv(file.path, path)
-        # Tempfile は所有者だけが読める権限で作られるため、umask どおりの権限に直す
-        File.chmod(0o666 & ~File.umask, path)
-      end
+    def directory_titles
+      return [] unless root.directory?
+
+      root.children.select(&:directory?).map { |dir| dir.basename.to_s }.reject { |title| title.start_with?('.') }
     end
   end
 
-  def persisted?
+  def directory?
     dir.directory?
   end
 
-  def id
-    title
+  def source_path
+    dir.join(SOURCE_NAME).to_s
   end
 
-  def tags
-    Tag.joins(:tag_video_relations).where(tag_video_relations: { video_title: title })
+  def video_path
+    existing_public_path(SOURCE_NAME)
   end
 
-  def destroy
-    FileUtils.rm_rf(dir)
-    TagVideoRelation.where(video_title: title).delete_all
+  def m3u8_path
+    existing_public_path(HLS_DIR, PLAYLIST_NAME)
+  end
+
+  def thumbnail_path
+    existing_public_path(THUMBNAIL_NAME)
+  end
+
+  # プレイリストの有無で配信できるかを判定しているため、ブロックには別のディレクトリを渡し、書き終えてから hls に rename する
+  def store_hls!
+    hls_dir = dir.join(HLS_DIR)
+    work_dir = dir.join(".#{HLS_DIR}")
+    FileUtils.rm_rf(work_dir)
+    FileUtils.mkdir(work_dir)
+
+    yield work_dir.to_s
+
+    FileUtils.rm_rf(hls_dir)
+    File.rename(work_dir, hls_dir)
+  ensure
+    FileUtils.rm_rf(work_dir) if work_dir
   end
 
   private
 
-  attr_reader :source_file, :thumbnail_file
+  # ファイルの読み書きと削除は、すべてこのパスの下で行う。
+  # 検証を通っていない title がコードから渡っても、root やその外に及ばないように、ここでも確かめる
+  def dir
+    path = self.class.root.join(title)
+    return path if path.parent == self.class.root
+
+    raise ArgumentError, "not a directory directly under videos: #{title.inspect}"
+  end
+
+  def existing_public_path(*names)
+    return unless dir.join(*names).file?
+
+    segments = [self.class.root.relative_path_from(Rails.public_path).to_s, title, *names]
+    "/#{segments.map { |segment| ERB::Util.url_encode(segment) }.join('/')}"
+  end
 
   # title がほかの検証で不正なときは、root の外を見ないように調べない
-  def title_must_not_be_taken
+  def directory_must_not_exist
     return if errors.include?(:title)
 
     errors.add(:title, :taken) if dir.exist?
@@ -122,5 +134,25 @@ class Video
 
       errors.add(attribute, "must be a #{extension} file")
     end
+  end
+
+  def store_files
+    FileUtils.mkdir_p(dir)
+    move_file(source_file, SOURCE_NAME)
+    move_file(thumbnail_file, THUMBNAIL_NAME)
+  rescue StandardError
+    remove_files
+    raise
+  end
+
+  def move_file(file, name)
+    path = dir.join(name)
+    FileUtils.mv(file.path, path)
+    # Tempfile は所有者だけが読める権限で作られるため、umask どおりの権限に直す
+    File.chmod(0o666 & ~File.umask, path)
+  end
+
+  def remove_files
+    FileUtils.rm_rf(dir)
   end
 end

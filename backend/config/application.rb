@@ -25,6 +25,9 @@ module App
 
     config.active_job.queue_adapter = :sidekiq
 
+    # false だと、attr_readonly の属性を変えて保存しても、エラーにならずに無視されるため
+    config.active_record.raise_on_assign_to_attr_readonly = true
+
     # Only loads a smaller set of middleware suitable for API only apps.
     # Middleware like session, flash, cookies can be added back manually.
     # Skip views, helpers and assets when generating a new resource.

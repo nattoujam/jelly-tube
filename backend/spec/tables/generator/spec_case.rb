@@ -68,7 +68,9 @@ module SpecTables
     end
 
     def argument_lets
-      @items.fetch('引数', {}).map { |name, value| [name, @values.value(value)] }
+      arguments = @items.fetch('引数', {}).map { |name, value| [name, @values.value(value)] }
+      # { mock: Video } を引数 video に渡すときは、mock の let をそのまま渡せる
+      arguments.reject { |name, expression| name == expression }
     end
 
     def block_let

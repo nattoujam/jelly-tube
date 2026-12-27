@@ -1,7 +1,7 @@
 class M3u8ConverterJob < ApplicationJob
   queue_as :convert_video
   sidekiq_options retry: 3
-  discard_on ActiveRecord::RecordNotFound
+  discard_on ActiveJob::DeserializationError
 
   FFMPEG_OPTIONS = [
     '-c:v', 'copy',
@@ -11,9 +11,7 @@ class M3u8ConverterJob < ApplicationJob
     '-hls_playlist_type', 'vod'
   ].freeze
 
-  def perform(title)
-    video = Video.find(title)
-
+  def perform(video)
     video.store_hls! do |dir|
       system('ffmpeg', '-i', video.source_path, *FFMPEG_OPTIONS, File.join(dir, Video::PLAYLIST_NAME), exception: true)
     end

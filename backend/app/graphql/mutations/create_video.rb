@@ -9,7 +9,7 @@ module Mutations
 
     def resolve(title:, movie:, thumbnail:, tag_ids:)
       video = Video.create!(title: title, source_file: movie, thumbnail_file: thumbnail, tags: Tag.find(tag_ids))
-      M3u8ConverterJob.perform_later(video.title)
+      M3u8ConverterJob.perform_later(video)
 
       { video: video }
     end
