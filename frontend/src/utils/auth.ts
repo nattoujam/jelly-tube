@@ -32,7 +32,7 @@ export const signUp = async (email: string, password: string) => {
     })
 
     const authInfo = {
-      uid: res.data.uid,
+      uid: res.headers.uid,
       'access-token': res.headers['access-token'],
       client: res.headers.client,
       expiry: res.headers.expiry
