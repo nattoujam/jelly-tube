@@ -203,9 +203,10 @@ context '動画があるとき' do
 | `Tag#save` | `対象: { name: music }` | `let(:tag) { build(:tag, name: 'music') }` |
 | `Tag#save` | `対象: { DB: tag }` | `let(:tag) { create(:tag) }` |
 | `Tag#save` | `対象: { DB: tag, 属性: { name: music } }` | `let(:tag) { create(:tag, name: 'music') }` |
-| `Video#destroy` | `対象: { title: foo }` | `let(:video) { described_class.new('foo') }` |
+| `Video#destroy` | `対象: { title: foo }` | `let(:video) { described_class.new(title: 'foo') }` |
 
 - ActiveRecord の model は factory で作られる。`DB` を付けないと、DB には保存されない
+- ActiveModel のモデル（`ActiveModel::Model` を include したクラス）では、属性を `new` にキーワードで渡す
 - ほかのクラスでは、属性が `initialize` の引数になる
 - `DB` には、テストするクラスの factory を書く
 

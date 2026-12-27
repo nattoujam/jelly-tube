@@ -2,7 +2,8 @@ require 'fileutils'
 require 'tempfile'
 
 class Video
-  class Invalid < StandardError; end
+  include ActiveModel::Model
+  include ActiveModel::Attributes
 
   SOURCE_NAME = 'source.mp4'.freeze
   THUMBNAIL_NAME = 'thumbnail.jpg'.freeze
@@ -10,7 +11,18 @@ class Video
   PLAYLIST_NAME = 'index.m3u8'.freeze
   UPLOAD_DIR = '.upload'.freeze
 
-  attr_reader :title
+  attribute :title, :string
+  attr_writer :source_file, :thumbnail_file
+
+  # title をそのままディレクトリ名に使うため、root の外や root 直下の作業用ディレクトリを指す title を受け付けないようにしている
+  validates :title, presence: true
+  validates :title, format: { without: %r{/} }
+  validates :title, format: { without: /\A\./ }
+  # utf8mb4_bin は比較で末尾の空白を無視するため、"foo " を作ると "foo" の tag の関連まで消えてしまう。
+  # 手で置いた既存のディレクトリが一覧から消えないように、作成するときだけ断る
+  validates :title, format: { without: / \z/ }, on: :create
+  validate :title_must_not_be_taken, on: :create
+  validate :files_must_have_saved_extensions, on: :create
 
   class << self
     def root
@@ -18,21 +30,21 @@ class Video
     end
 
     def all
-      titles.map { |title| new(title) }
+      titles.map { |title| new(title: title) }
     end
 
     def find(title)
-      unless valid_title?(title) && root.join(title).directory?
-        raise ActiveRecord::RecordNotFound, "video not found: #{title}"
-      end
+      video = new(title: title)
+      raise ActiveRecord::RecordNotFound, "video not found: #{title}" unless video.valid? && video.persisted?
 
-      new(title)
+      video
     end
 
     def titles
       return [] unless root.directory?
 
-      root.children.select(&:directory?).map { |dir| dir.basename.to_s }.select { |title| valid_title?(title) }.sort
+      names = root.children.select(&:directory?).map { |dir| dir.basename.to_s }
+      names.select { |title| new(title: title).valid? }.sort
     end
 
     # 受け取った動画を rename で root の下へ移せるように、root と同じ filesystem に作る
@@ -42,17 +54,9 @@ class Video
     end
 
     def create!(title:, source_file:, thumbnail_file:, tags:)
-      raise Invalid, "invalid title: #{title}" unless creatable_title?(title)
-      raise Invalid, "already exists: #{title}" if root.join(title).exist?
+      new(title: title, source_file: source_file, thumbnail_file: thumbnail_file).validate!(:create)
 
       files = { SOURCE_NAME => source_file, THUMBNAIL_NAME => thumbnail_file }
-      files.each do |name, file|
-        extension = File.extname(name)
-        next if File.extname(file.original_filename).casecmp?(extension)
-
-        raise Invalid, "not a #{extension} file: #{file.original_filename}"
-      end
-
       dir = root.join(title)
       TagVideoRelation.transaction do
         # 動画のディレクトリを手で消すと関連だけが残り、同じ title で作り直すと一意制約で失敗するか古い tag が付くため
@@ -71,25 +75,12 @@ class Video
         raise
       end
 
-      new(title)
-    end
-
-    private
-
-    # title をそのままディレクトリ名に使うため、root の外や root 直下の作業用ディレクトリを指す title を受け付けないようにしている
-    def valid_title?(title)
-      title.present? && !title.include?('/') && !title.start_with?('.')
-    end
-
-    # utf8mb4_bin は比較で末尾の空白を無視するため、"foo " を作ると "foo" の tag の関連まで消えてしまう。
-    # 手で置いた既存のディレクトリが一覧から消えないように、valid_title? には含めない
-    def creatable_title?(title)
-      valid_title?(title) && !title.end_with?(' ')
+      new(title: title)
     end
   end
 
-  def initialize(title)
-    @title = title
+  def persisted?
+    dir.directory?
   end
 
   def id
@@ -138,8 +129,32 @@ class Video
 
   private
 
+  attr_reader :source_file, :thumbnail_file
+
+  # title がほかの検証で不正なときは、root の外を見ないように調べない
+  def title_must_not_be_taken
+    return if errors.include?(:title)
+
+    errors.add(:title, :taken) if dir.exist?
+  end
+
+  def files_must_have_saved_extensions
+    checks = [[:source_file, source_file, SOURCE_NAME], [:thumbnail_file, thumbnail_file, THUMBNAIL_NAME]]
+    checks.each do |attribute, file, name|
+      extension = File.extname(name)
+      next if File.extname(file.original_filename).casecmp?(extension)
+
+      errors.add(attribute, "must be a #{extension} file")
+    end
+  end
+
+  # インスタンスからのファイルの読み書きと削除は、すべてこのパスの下で行う。
+  # 検証を通っていない title がコードから渡っても、root やその外に及ばないように、ここでも確かめる
   def dir
-    self.class.root.join(title)
+    path = self.class.root.join(title)
+    raise ArgumentError, "not a directory directly under videos: #{title.inspect}" unless path.parent == self.class.root
+
+    path
   end
 
   def existing_public_path(*names)

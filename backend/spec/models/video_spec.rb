@@ -80,7 +80,7 @@ RSpec.describe Video, :aggregate_failures, type: :model do
     subject(:result) { video.destroy }
 
     context 'ファイルと tag の関連があるとき' do
-      let(:video) { described_class.new('foo') }
+      let(:video) { described_class.new(title: 'foo') }
 
       before do
         FileUtils.mkdir_p(tmpdir.join('videos/foo'))
@@ -96,13 +96,54 @@ RSpec.describe Video, :aggregate_failures, type: :model do
         expect(TagVideoRelation.where(video_title: 'bar').count).to eq(1)
       end
     end
+
+    context 'title が ".." のとき' do
+      let(:video) { described_class.new(title: '..') }
+
+      before do
+        FileUtils.mkdir_p(tmpdir.join('videos'))
+        FileUtils.touch([tmpdir.join('videos/note.txt'), tmpdir.join('outside.txt')])
+      end
+
+      specify do
+        expect { result }.to raise_error(ArgumentError)
+        expect(File.exist?(tmpdir.join('videos/note.txt'))).to be(true)
+        expect(File.exist?(tmpdir.join('outside.txt'))).to be(true)
+      end
+    end
+
+    context 'title が空文字のとき' do
+      let(:video) { described_class.new(title: '') }
+
+      before do
+        FileUtils.mkdir_p(tmpdir.join('videos'))
+        FileUtils.touch([tmpdir.join('videos/note.txt'), tmpdir.join('outside.txt')])
+      end
+
+      specify do
+        expect { result }.to raise_error(ArgumentError)
+        expect(File.exist?(tmpdir.join('videos/note.txt'))).to be(true)
+        expect(File.exist?(tmpdir.join('outside.txt'))).to be(true)
+      end
+    end
+
+    context 'title が "a/../b" のとき' do
+      let(:video) { described_class.new(title: 'a/../b') }
+
+      before { FileUtils.mkdir_p([tmpdir.join('videos/a'), tmpdir.join('videos/b')]) }
+
+      specify do
+        expect { result }.to raise_error(ArgumentError)
+        expect(File.exist?(tmpdir.join('videos/b'))).to be(true)
+      end
+    end
   end
 
   describe '#store_hls!' do
     subject(:result) { video.store_hls!(&block) }
 
     context 'ブロックが成功したとき' do
-      let(:video) { described_class.new('foo') }
+      let(:video) { described_class.new(title: 'foo') }
       let(:block) { ->(argument) { FileUtils.touch(File.join(argument, 'index.m3u8')) } }
 
       before { FileUtils.mkdir_p(tmpdir.join('videos/foo')) }
@@ -115,7 +156,7 @@ RSpec.describe Video, :aggregate_failures, type: :model do
     end
 
     context 'ブロックが失敗したとき' do
-      let(:video) { described_class.new('foo') }
+      let(:video) { described_class.new(title: 'foo') }
       let(:block) { ->(*) { raise RuntimeError } }
 
       before { FileUtils.mkdir_p(tmpdir.join('videos/foo')) }
@@ -128,7 +169,7 @@ RSpec.describe Video, :aggregate_failures, type: :model do
     end
 
     context '前の hls があるとき' do
-      let(:video) { described_class.new('foo') }
+      let(:video) { described_class.new(title: 'foo') }
       let(:block) { ->(argument) { FileUtils.touch(File.join(argument, 'index.m3u8')) } }
 
       before do

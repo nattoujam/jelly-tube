@@ -30,6 +30,10 @@ module SpecTables
 
     def build(attributes, values)
       return values.factory('build', described_class.model_name.singular, attributes) if model?
+      # ActiveModel の initialize は引数の定義に属性の名前が出ないため、属性をそのままキーワードで渡す
+      if described_class <= ActiveModel::API
+        return "described_class.new#{"(#{values.pairs(attributes)})" if attributes.any?}"
+      end
 
       expressions = attributes.transform_values { |value| values.value(value) }
       arguments = arguments(described_class.instance_method(:initialize), expressions)

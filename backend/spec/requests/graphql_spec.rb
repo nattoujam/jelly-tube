@@ -103,6 +103,20 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
     end
   end
 
+  describe 'videos query の一覧に出す title' do
+    context '手で置いた、末尾に空白があるディレクトリがあるとき' do
+      before do
+        place_video('foo ')
+        post_graphql('{ videos { id } }')
+      end
+
+      it '一覧に出す' do
+        expect(data('videos').size).to eq(1)
+        expect(data('videos', 0)).to eq('id' => 'foo ')
+      end
+    end
+  end
+
   describe 'video query' do
     let(:query) { 'query($id: ID!) { video(id: $id) { title m3u8Path tags { name } } }' }
 
@@ -246,41 +260,126 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
     end
 
     context '動画が mp4 ではないとき' do
-      before { post_create_video(movie: 'movie.webm') }
+      before { post_create_video(movie: 'movie.webm', tag_ids: [create(:tag).id.to_s]) }
 
-      it 'INVALID を返し、ディレクトリを残さない' do
+      it 'INVALID を返す' do
         expect(errors.size).to eq(1)
+        expect(errors[0]['message']).to eq('Validation failed: Source file must be a .mp4 file')
         expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
+      end
+
+      it 'ディレクトリと tag の関連を残さない' do
         expect(videos_dir.join('foo')).not_to exist
+        expect(TagVideoRelation.count).to eq(0)
         expect(M3u8ConverterJob).not_to have_received(:perform_later)
       end
     end
 
     context '画像が jpg ではないとき' do
-      before { post_create_video(thumbnail: 'image.png') }
+      before { post_create_video(thumbnail: 'image.png', tag_ids: [create(:tag).id.to_s]) }
 
-      it 'INVALID を返し、ディレクトリを残さない' do
+      it 'INVALID を返す' do
         expect(errors.size).to eq(1)
+        expect(errors[0]['message']).to eq('Validation failed: Thumbnail file must be a .jpg file')
         expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
+      end
+
+      it 'ディレクトリと tag の関連を残さない' do
         expect(videos_dir.join('foo')).not_to exist
+        expect(TagVideoRelation.count).to eq(0)
+        expect(M3u8ConverterJob).not_to have_received(:perform_later)
+      end
+    end
+
+    context 'title が空のとき' do
+      before { post_create_video(title: '', tag_ids: [create(:tag).id.to_s]) }
+
+      it 'INVALID を返す' do
+        expect(errors.size).to eq(1)
+        expect(errors[0]['message']).to eq("Validation failed: Title can't be blank")
+        expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
+      end
+
+      it 'ファイルと tag の関連を残さない' do
+        expect(videos_dir.join('source.mp4')).not_to exist
+        expect(TagVideoRelation.count).to eq(0)
+        expect(M3u8ConverterJob).not_to have_received(:perform_later)
+      end
+    end
+
+    context 'title が "/" を含むとき' do
+      before { post_create_video(title: 'a/b', tag_ids: [create(:tag).id.to_s]) }
+
+      it 'INVALID を返す' do
+        expect(errors.size).to eq(1)
+        expect(errors[0]['message']).to eq('Validation failed: Title is invalid')
+        expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
+      end
+
+      it 'ディレクトリと tag の関連を残さない' do
+        expect(videos_dir.join('a')).not_to exist
+        expect(TagVideoRelation.count).to eq(0)
+        expect(M3u8ConverterJob).not_to have_received(:perform_later)
+      end
+    end
+
+    # .upload はアップロードの受け取りで作られるため、同じ title があるかを調べないことも確かめられる
+    context 'title が "." で始まるとき' do
+      before { post_create_video(title: '.upload', tag_ids: [create(:tag).id.to_s]) }
+
+      it 'INVALID を返す' do
+        expect(errors.size).to eq(1)
+        expect(errors[0]['message']).to eq('Validation failed: Title is invalid')
+        expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
+      end
+
+      it 'ファイルと tag の関連を残さない' do
+        expect(videos_dir.join('.upload/source.mp4')).not_to exist
+        expect(TagVideoRelation.count).to eq(0)
         expect(M3u8ConverterJob).not_to have_received(:perform_later)
       end
     end
 
     context '同じタイトルの動画があるとき' do
+      let(:music) { create(:tag, name: 'music') }
+
       before do
         place_video('foo')
-        post_create_video
+        create(:tag_video_relation, tag: music, video_title: 'foo')
+        post_create_video(tag_ids: [create(:tag, name: 'game').id.to_s])
       end
 
       it 'INVALID を返す' do
         expect(errors.size).to eq(1)
-        expect(errors[0]['message']).to eq('already exists: foo')
+        expect(errors[0]['message']).to eq('Validation failed: Title has already been taken')
         expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
       end
 
-      it '元のファイルを変えない' do
+      it '元のファイルと tag の関連を変えない' do
         expect(videos_dir.join('foo/source.mp4').read).to eq('source.mp4')
+        expect(videos_dir.join('foo/thumbnail.jpg').read).to eq('thumbnail.jpg')
+        expect(TagVideoRelation.count).to eq(1)
+        expect(TagVideoRelation.where(video_title: 'foo', tag: music).count).to eq(1)
+        expect(M3u8ConverterJob).not_to have_received(:perform_later)
+      end
+    end
+
+    context '同じタイトルのファイルがあるとき' do
+      before do
+        FileUtils.mkdir_p(videos_dir)
+        videos_dir.join('foo').write('note')
+        post_create_video(tag_ids: [create(:tag).id.to_s])
+      end
+
+      it 'INVALID を返す' do
+        expect(errors.size).to eq(1)
+        expect(errors[0]['message']).to eq('Validation failed: Title has already been taken')
+        expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
+      end
+
+      it 'ファイルを変えず、tag の関連を残さない' do
+        expect(videos_dir.join('foo').read).to eq('note')
+        expect(TagVideoRelation.count).to eq(0)
         expect(M3u8ConverterJob).not_to have_received(:perform_later)
       end
     end

@@ -83,6 +83,49 @@
             属性: { video_title: bar }
             件数: 1
 
+      - 条件: title が ".." のとき
+        対象: { title: .. }
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos }]
+          - 関数: FileUtils.touch
+            引数: [[{ tmpdir: videos/note.txt }, { tmpdir: outside.txt }]]
+        期待:
+          - 例外: ArgumentError
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/note.txt }]
+            戻り値: true
+          - 関数: File.exist?
+            引数: [{ tmpdir: outside.txt }]
+            戻り値: true
+
+      - 条件: title が空文字のとき
+        対象: { title: "" }
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos }]
+          - 関数: FileUtils.touch
+            引数: [[{ tmpdir: videos/note.txt }, { tmpdir: outside.txt }]]
+        期待:
+          - 例外: ArgumentError
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/note.txt }]
+            戻り値: true
+          - 関数: File.exist?
+            引数: [{ tmpdir: outside.txt }]
+            戻り値: true
+
+      - 条件: title が "a/../b" のとき
+        対象: { title: a/../b }
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [[{ tmpdir: videos/a }, { tmpdir: videos/b }]]
+        期待:
+          - 例外: ArgumentError
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/b }]
+            戻り値: true
+
   - describe: Video#store_hls!
     ケース:
       - 条件: ブロックが成功したとき
