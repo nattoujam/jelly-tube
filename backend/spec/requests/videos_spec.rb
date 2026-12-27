@@ -233,11 +233,9 @@ RSpec.describe 'Videos', :aggregate_failures, type: :request do
         Rack::Utils.escape(value).sub('INVALID', '%FF')
       end
 
-      it '中身を返さず 500 になる' do
-        get '/videos/foo/source.mp4', headers: { 'Cookie' => "jelly-tube-auth=#{cookie}" }
-
-        expect(response).to have_http_status(:internal_server_error)
-        expect(response.body).not_to include('0123456789')
+      it '中身を返さず例外になる' do
+        expect { get '/videos/foo/source.mp4', headers: { 'Cookie' => "jelly-tube-auth=#{cookie}" } }
+          .to raise_error(ArgumentError, /invalid byte sequence/)
       end
     end
 
@@ -257,20 +255,14 @@ RSpec.describe 'Videos', :aggregate_failures, type: :request do
     end
 
     context 'cookie が壊れた JSON のとき' do
-      it '中身を返さず 500 になる' do
-        get_with_cookie('{broken')
-
-        expect(response).to have_http_status(:internal_server_error)
-        expect(response.body).not_to include('0123456789')
+      it '中身を返さず例外になる' do
+        expect { get_with_cookie('{broken') }.to raise_error(JSON::ParserError)
       end
     end
 
     context 'cookie が Hash でない JSON のとき' do
-      it '中身を返さず 500 になる' do
-        get_with_cookie('["uid"]')
-
-        expect(response).to have_http_status(:internal_server_error)
-        expect(response.body).not_to include('0123456789')
+      it '中身を返さず例外になる' do
+        expect { get_with_cookie('["uid"]') }.to raise_error(TypeError)
       end
     end
 

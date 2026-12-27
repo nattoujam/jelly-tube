@@ -268,13 +268,10 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
     end
 
     context 'ファイルの移動に失敗するとき' do
-      before do
-        allow(FileUtils).to receive(:mv).and_raise(Errno::EACCES)
-        post_create_video(tag_ids: [create(:tag).id.to_s])
-      end
+      before { allow(FileUtils).to receive(:mv).and_raise(Errno::EACCES) }
 
       it 'ディレクトリも動画も残さず、job を enqueue しない' do
-        expect(response).to have_http_status(:internal_server_error)
+        expect { post_create_video(tag_ids: [create(:tag).id.to_s]) }.to raise_error(Errno::EACCES)
         expect(videos_dir.join('foo')).not_to exist
         expect(Video.count).to eq(0)
         expect(TagVideoRelation.count).to eq(0)
