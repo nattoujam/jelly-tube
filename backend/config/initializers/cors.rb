@@ -11,10 +11,10 @@ Rails.application.config.middleware.insert_before 0, Rack::Cors do
             "#{ENV['URL']}:3333",
             'http://localhost:4000'
 
-    resource "*",
-      headers: :any,
-      credentials: true,
-      expose: ['access-token', 'client', 'uid', 'expiry'],
-      methods: [:get, :post, :put, :patch, :delete, :options, :head]
+    resource '*',
+             headers: :any,
+             credentials: true,
+             expose: %w[access-token client uid expiry],
+             methods: %i[get post put patch delete options head]
   end
 end

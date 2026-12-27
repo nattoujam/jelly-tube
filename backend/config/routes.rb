@@ -10,7 +10,7 @@ Rails.application.routes.draw do
     end
   end
 
-  post "/graphql", to: "graphql#execute"
+  post '/graphql', to: 'graphql#execute'
 
   get '/videos/*path', to: 'videos#show', format: false
 

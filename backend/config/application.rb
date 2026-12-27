@@ -1,9 +1,9 @@
-require_relative "boot"
+require_relative 'boot'
 
-require "rails"
-require "active_record/railtie"
-require "active_job/railtie"
-require "action_controller/railtie"
+require 'rails'
+require 'active_record/railtie'
+require 'active_job/railtie'
+require 'action_controller/railtie'
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
