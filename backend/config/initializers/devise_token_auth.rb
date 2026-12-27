@@ -14,7 +14,6 @@ DeviseTokenAuth.setup do |config|
   # <video>・<img>・リンクはヘッダーを付けられないため、トークンを cookie でも渡す
   config.cookie_enabled = true
   config.cookie_name = 'jelly-tube-auth'
-  # expires に Duration を渡すと、Rails が cookie を書き込むたびに現在からの期限にする
   config.cookie_attributes = {
     httponly: true,
     same_site: :strict,

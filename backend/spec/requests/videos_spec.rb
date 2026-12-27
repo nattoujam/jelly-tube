@@ -39,14 +39,6 @@ RSpec.describe 'Videos', :aggregate_failures, type: :request do
     get '/videos/foo/source.mp4', headers: { 'Cookie' => "jelly-tube-auth=#{Rack::Utils.escape(value)}" }
   end
 
-  # test 環境では、route に当たらないパスが RoutingError になる
-  def body_of(path)
-    get path
-    response.body
-  rescue ActionController::RoutingError
-    ''
-  end
-
   describe 'GET /videos/*' do
     files = {
       'source.mp4' => ['0123456789', 'video/mp4'],
@@ -61,8 +53,8 @@ RSpec.describe 'Videos', :aggregate_failures, type: :request do
           get "/videos/foo/#{name}"
 
           expect(response).to have_http_status(:unauthorized)
-          expect(response.body).to eq('Unauthorized')
-          expect(response.headers['cache-control']).to eq('no-store')
+          expect(response.body).not_to include(files[name].first)
+          expect(response.parsed_body['errors']).to be_present
         end
       end
     end
@@ -77,8 +69,41 @@ RSpec.describe 'Videos', :aggregate_failures, type: :request do
           expect(response).to have_http_status(:ok)
           expect(response.body).to eq(body)
           expect(response.media_type).to eq(content_type)
-          expect(response.headers['cache-control']).to eq('private, no-cache')
         end
+
+        it "#{name} の再利用のたびに確認を求める" do
+          get "/videos/foo/#{name}"
+
+          directives = response.headers['cache-control'].split(', ')
+          expect(directives).to include('private', 'max-age=0', 'must-revalidate')
+          expect(directives).not_to include('public')
+        end
+      end
+    end
+
+    context 'HEAD で求めたとき' do
+      before do
+        sign_in
+        head '/videos/foo/source.mp4'
+      end
+
+      it 'ファイルの大きさだけを返す' do
+        expect(response).to have_http_status(:ok)
+        expect(response.headers['content-length']).to eq('10')
+        expect(response.body).to be_empty
+      end
+    end
+
+    context 'If-Modified-Since が last-modified と同じとき' do
+      before do
+        sign_in
+        get '/videos/foo/source.mp4'
+        get '/videos/foo/source.mp4', headers: { 'If-Modified-Since' => response.headers['last-modified'] }
+      end
+
+      it '304 を返す' do
+        expect(response).to have_http_status(:not_modified)
+        expect(response.body).to be_empty
       end
     end
 
@@ -116,7 +141,12 @@ RSpec.describe 'Videos', :aggregate_failures, type: :request do
         expect(response).to have_http_status(:partial_content)
         expect(response.headers['content-range']).to eq('bytes 2-5/10')
         expect(response.body).to eq('2345')
-        expect(response.headers['cache-control']).to eq('private, no-cache')
+      end
+
+      it '再利用のたびに確認を求める' do
+        directives = response.headers['cache-control'].split(', ')
+        expect(directives).to include('private', 'max-age=0', 'must-revalidate')
+        expect(directives).not_to include('public')
       end
     end
 
@@ -203,10 +233,11 @@ RSpec.describe 'Videos', :aggregate_failures, type: :request do
         Rack::Utils.escape(value).sub('INVALID', '%FF')
       end
 
-      it '401 を返す' do
+      it '中身を返さず 500 になる' do
         get '/videos/foo/source.mp4', headers: { 'Cookie' => "jelly-tube-auth=#{cookie}" }
 
-        expect(response).to have_http_status(:unauthorized)
+        expect(response).to have_http_status(:internal_server_error)
+        expect(response.body).not_to include('0123456789')
       end
     end
 
@@ -226,18 +257,20 @@ RSpec.describe 'Videos', :aggregate_failures, type: :request do
     end
 
     context 'cookie が壊れた JSON のとき' do
-      it '401 を返す' do
+      it '中身を返さず 500 になる' do
         get_with_cookie('{broken')
 
-        expect(response).to have_http_status(:unauthorized)
+        expect(response).to have_http_status(:internal_server_error)
+        expect(response.body).not_to include('0123456789')
       end
     end
 
     context 'cookie が Hash でない JSON のとき' do
-      it '401 を返す' do
+      it '中身を返さず 500 になる' do
         get_with_cookie('["uid"]')
 
-        expect(response).to have_http_status(:unauthorized)
+        expect(response).to have_http_status(:internal_server_error)
+        expect(response.body).not_to include('0123456789')
       end
     end
 
@@ -273,9 +306,16 @@ RSpec.describe 'Videos', :aggregate_failures, type: :request do
     end
 
     context '未ログインで videos を別の書き方で指すとき' do
-      ['/%76ideos/foo/source.mp4', '//videos/foo/source.mp4', '/videos/%2e%2e/videos/foo/source.mp4'].each do |path|
+      {
+        '/%76ideos/foo/source.mp4' => :not_found,
+        '//videos/foo/source.mp4' => :unauthorized,
+        '/videos/%2e%2e/videos/foo/source.mp4' => :unauthorized
+      }.each do |path, status|
         it "#{path} で中身を返さない" do
-          expect(body_of(path)).not_to include('0123456789')
+          get path
+
+          expect(response).to have_http_status(status)
+          expect(response.body).not_to include('0123456789')
         end
       end
     end

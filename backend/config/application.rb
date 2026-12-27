@@ -30,10 +30,10 @@ module App
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
 
-    # public/ には動画しか無く、静的配信を残すと認証を通らない経路になるため無効にする
+    # public/videos を認証なしで配信しないため
     config.public_file_server.enabled = false
 
-    # TLS を終端する proxy が X-Forwarded-Proto を付けなくても、Secure の cookie を返せるようにする
+    # X-Forwarded-Proto を付けない proxy の後ろでも Secure の cookie を返すため
     config.assume_ssl = ENV['URL'].to_s.start_with?('https://')
 
     # devise_token_auth が session を使うため、外すと認証済みのリクエストが 500 になる

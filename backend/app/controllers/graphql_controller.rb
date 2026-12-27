@@ -4,8 +4,7 @@ class GraphqlController < ApplicationController
   # but you'll have to authenticate your user separately
   # protect_from_forgery with: :null_session
 
-  # 同じホストの別 port のページからは SameSite の cookie が付いた form 送信ができるため、
-  # CSRF を防ぐように /graphql は cookie だけでは認証しない
+  # 同じホストの別 port からの CSRF を防ぐ
   before_action :ignore_auth_cookie
   before_action :authenticate_api_v1_user!
 
