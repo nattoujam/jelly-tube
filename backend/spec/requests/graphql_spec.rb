@@ -199,6 +199,52 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
       end
     end
 
+    context '同じ title の古い tag の関連が残っているとき' do
+      let(:tag) { create(:tag, name: 'music') }
+
+      before do
+        create(:tag_video_relation, tag: tag, video_title: 'foo')
+        create(:tag_video_relation, tag: create(:tag, name: 'game'), video_title: 'foo')
+        post_create_video(tag_ids: [tag.id.to_s])
+      end
+
+      it '指定した tag だけを付けて作る' do
+        expect(data('createVideo', 'video', 'tags').size).to eq(1)
+        expect(data('createVideo', 'video', 'tags', 0)).to eq('id' => tag.id.to_s, 'name' => 'music')
+      end
+    end
+
+    context 'title の末尾に空白があり、空白を除いた title の動画があるとき' do
+      before do
+        place_video('foo')
+        create(:tag_video_relation, video_title: 'foo')
+        post_create_video(title: 'foo ')
+      end
+
+      it 'INVALID を返し、元の動画の tag の関連を残す' do
+        expect(errors.size).to eq(1)
+        expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
+        expect(TagVideoRelation.where(video_title: 'foo').count).to eq(1)
+      end
+    end
+
+    context 'ファイルの移動に失敗するとき' do
+      let!(:relation) { create(:tag_video_relation, video_title: 'foo') }
+
+      before do
+        allow(FileUtils).to receive(:mv).and_raise(Errno::EACCES)
+        post_create_video
+      end
+
+      it 'ディレクトリを残さず、古い関連を戻し、job を enqueue しない' do
+        expect(response).to have_http_status(:internal_server_error)
+        expect(videos_dir.join('foo')).not_to exist
+        expect(TagVideoRelation.where(video_title: 'foo').count).to eq(1)
+        expect(TagVideoRelation.where(id: relation.id).count).to eq(1)
+        expect(M3u8ConverterJob).not_to have_received(:perform_later)
+      end
+    end
+
     context '動画が mp4 ではないとき' do
       before { post_create_video(movie: 'movie.webm') }
 

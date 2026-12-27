@@ -47,7 +47,7 @@ class Video
     end
 
     def create!(title:, source_file:, thumbnail_file:, tags:)
-      raise Invalid, "invalid title: #{title}" unless valid_title?(title)
+      raise Invalid, "invalid title: #{title}" unless creatable_title?(title)
       raise Invalid, "already exists: #{title}" if root.join(title).exist?
 
       files = { SOURCE_NAME => source_file, THUMBNAIL_NAME => thumbnail_file }
@@ -60,6 +60,8 @@ class Video
 
       dir = root.join(title)
       TagVideoRelation.transaction do
+        # 動画のディレクトリを手で消すと関連だけが残り、同じ title で作り直すと一意制約で失敗するか古い tag が付くため
+        TagVideoRelation.where(video_title: title).delete_all
         tags.each { |tag| TagVideoRelation.create!(tag: tag, video_title: title) }
 
         FileUtils.mkdir_p(dir)
@@ -75,6 +77,14 @@ class Video
       end
 
       new(title)
+    end
+
+    private
+
+    # utf8mb4_bin は比較で末尾の空白を無視するため、"foo " を作ると "foo" の tag の関連まで消えてしまう。
+    # 手で置いた既存のディレクトリが一覧から消えないように、valid_title? には含めない
+    def creatable_title?(title)
+      valid_title?(title) && !title.end_with?(' ')
     end
   end
 
