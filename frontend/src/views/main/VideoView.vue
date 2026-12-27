@@ -8,8 +8,8 @@
     <label class="label">Mode</label>
     <div class="field">
       <div class="control">
-        <label class="radio" :disabled="!video.canStreaming">
-          <input v-model="mode" type="radio" value="m3u8" :disabled="!video.canStreaming" />
+        <label class="radio" :disabled="!video.m3u8Path">
+          <input v-model="mode" type="radio" value="m3u8" :disabled="!video.m3u8Path" />
           m3u8
         </label>
         <label class="radio">
@@ -17,7 +17,7 @@
           mp4
         </label>
       </div>
-      <p v-if="!video.canStreaming" class="help">ストリーミング再生用のファイルがまだありません.</p>
+      <p v-if="!video.m3u8Path" class="help">ストリーミング再生用のファイルがまだありません.</p>
     </div>
   </div>
 </template>
@@ -42,7 +42,6 @@ const videosQuery = gql`
   query videoQuery($id: ID!) {
     video(id: $id) {
       title
-      canStreaming
       videoPath
       m3u8Path
       tags {
@@ -62,7 +61,7 @@ const query = provideApolloClient(apolloClient)(() =>
 
 const video = computed(() => query.result.value?.video)
 const mode = computed({
-  get: () => (video.value?.canStreaming ? selectedMode.value : 'mp4'),
+  get: () => (video.value?.m3u8Path ? selectedMode.value : 'mp4'),
   set: (value) => {
     selectedMode.value = value
   }

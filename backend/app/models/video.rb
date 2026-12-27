@@ -86,10 +86,6 @@ class Video
     title
   end
 
-  def can_streaming
-    dir.join(HLS_DIR, PLAYLIST_NAME).file?
-  end
-
   def tags
     Tag.joins(:tag_video_relations).where(tag_video_relations: { video_title: title })
   end
@@ -99,7 +95,7 @@ class Video
   end
 
   def m3u8_path
-    public_path(HLS_DIR, PLAYLIST_NAME)
+    existing_public_path(HLS_DIR, PLAYLIST_NAME)
   end
 
   def thumbnail_path

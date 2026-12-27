@@ -33,7 +33,7 @@
         </td>
         <td>
           <div class="checkbox">
-            <input type="checkbox" disabled :checked="video.canStreaming ? true : false" />
+            <input type="checkbox" disabled :checked="video.m3u8Path ? true : false" />
           </div>
         </td>
         <td class="buttons">
@@ -42,7 +42,7 @@
             Delete
           </button>
           <button
-            v-if="!video.canStreaming"
+            v-if="!video.m3u8Path"
             class="button is-small"
             :disabled="convertLoading || convertRequestedIds.includes(video.id)"
             @click="() => convertStreamingVideo({ videoId: video.id })"
@@ -90,7 +90,7 @@ const videoListQuery = gql`
     videos {
       id
       title
-      canStreaming
+      m3u8Path
       tags {
         id
         name

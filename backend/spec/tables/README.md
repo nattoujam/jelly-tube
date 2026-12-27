@@ -355,7 +355,7 @@ end
 |---|---|---|
 | 関数が返す値 | `- { 関数: File.exist?, 引数: [{ tmpdir: videos/foo }], 戻り値: false }` | `expect(File.exist?(tmpdir.join('videos/foo'))).to be(false)` |
 | 続けて呼ぶ関数が返す値 | `- { 関数: Rails.cache.exist?, 引数: [foo], 戻り値: true }` | `expect(Rails.cache.exist?('foo')).to be(true)` |
-| 対象の関数が返す値 | `- { 関数: Video#can_streaming, 戻り値: true }` | `expect(video.can_streaming).to be(true)` |
+| 対象の関数が返す値 | `- { 関数: Video#m3u8_path, 戻り値: null }` | `expect(video.m3u8_path).to be_nil` |
 | 関数が投げる例外 | `- { 関数: Video.find, 引数: [foo], 例外: ActiveRecord::RecordNotFound }` | `expect { described_class.find('foo') }.to raise_error(ActiveRecord::RecordNotFound)` |
 
 ### 呼ばれた回数（`関数` と `回数`）

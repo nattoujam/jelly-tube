@@ -84,19 +84,19 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
       before do
         place_video('bar', files: [])
         place_video('foo')
-        post_graphql('{ videos { id title videoPath thumbnailPath } }')
+        post_graphql('{ videos { id title m3u8Path videoPath thumbnailPath } }')
       end
 
       it 'ファイルの無い動画を、パスを null にして先に返す' do
         expect(data('videos').size).to eq(2)
         expect(data('videos', 0)).to eq(
-          'id' => 'bar', 'title' => 'bar', 'videoPath' => nil, 'thumbnailPath' => nil
+          'id' => 'bar', 'title' => 'bar', 'm3u8Path' => nil, 'videoPath' => nil, 'thumbnailPath' => nil
         )
       end
 
       it 'ファイルのある動画を、公開パスと一緒に返す' do
         expect(data('videos').size).to eq(2)
-        expect(data('videos', 1)).to include('id' => 'foo', 'title' => 'foo')
+        expect(data('videos', 1)).to include('id' => 'foo', 'title' => 'foo', 'm3u8Path' => nil)
         expect(data('videos', 1, 'videoPath')).to eq('/videos/foo/source.mp4')
         expect(data('videos', 1, 'thumbnailPath')).to eq('/videos/foo/thumbnail.jpg')
       end
@@ -104,7 +104,7 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
   end
 
   describe 'video query' do
-    let(:query) { 'query($id: ID!) { video(id: $id) { title tags { name } } }' }
+    let(:query) { 'query($id: ID!) { video(id: $id) { title m3u8Path tags { name } } }' }
 
     context '動画があるとき' do
       before do
@@ -117,9 +117,26 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
         expect(data('video', 'title')).to eq('foo')
       end
 
+      it '変換していないので m3u8Path は null にする' do
+        expect(data('video')).to include('m3u8Path' => nil)
+      end
+
       it '動画の tag を返す' do
         expect(data('video', 'tags').size).to eq(1)
         expect(data('video', 'tags', 0)).to eq('name' => 'music')
+      end
+    end
+
+    context 'hls/index.m3u8 があるとき' do
+      before do
+        place_video('foo')
+        FileUtils.mkdir_p(videos_dir.join('foo/hls'))
+        FileUtils.touch(videos_dir.join('foo/hls/index.m3u8'))
+        post_graphql(query, id: 'foo')
+      end
+
+      it 'm3u8Path を返す' do
+        expect(data('video', 'm3u8Path')).to eq('/videos/foo/hls/index.m3u8')
       end
     end
 
