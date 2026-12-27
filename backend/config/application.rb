@@ -30,6 +30,12 @@ module App
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
 
+    # public/ には動画しか無く、静的配信を残すと認証を通らない経路になるため無効にする
+    config.public_file_server.enabled = false
+
+    # TLS を終端する proxy が X-Forwarded-Proto を付けなくても、Secure の cookie を返せるようにする
+    config.assume_ssl = ENV['URL'].to_s.start_with?('https://')
+
     # devise_token_auth が session を使うため、外すと認証済みのリクエストが 500 になる
     config.session_store :cookie_store, key: 'jelly-tube-session'
     config.middleware.use ActionDispatch::Cookies

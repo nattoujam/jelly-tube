@@ -77,6 +77,23 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
         expect(response).to have_http_status(:unauthorized)
       end
     end
+
+    context 'sign_in した後に、認証ヘッダー無しで cookie だけを送るとき' do
+      let(:headers) { {} }
+
+      before do
+        user = create(:user)
+        post '/api/v1/auth/sign_in', params: { email: user.email, password: 'password' }, as: :json
+      end
+
+      it '401 を返す' do
+        expect(cookies['jelly-tube-auth']).to be_present
+
+        post_graphql('{ videos { id } }')
+
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
   end
 
   describe 'videos query' do

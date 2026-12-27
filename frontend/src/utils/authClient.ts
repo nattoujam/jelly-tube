@@ -6,5 +6,8 @@ export const authClient = axios.create({
     'Content-Type': 'application/json',
     'X-Requested-with': 'XMLHttpRequest'
   },
-  responseType: 'json'
+  responseType: 'json',
+  // port の違う backend が返す cookie をブラウザに保存させるため。
+  // この cookie は、<video> や <img>、Jobs のリンクの認証に使う
+  withCredentials: true
 })

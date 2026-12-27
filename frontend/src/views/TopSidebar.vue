@@ -51,6 +51,7 @@ import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { RouterLink } from 'vue-router'
 import { useAuth } from '@/stores/auth'
+import { useBanner } from '@/stores/banner'
 import { signOut } from '@/utils/auth'
 import { backendUrl } from '@/utils/backendUrl'
 
@@ -59,9 +60,19 @@ import Separator from '@/components/Separator.vue'
 const router = useRouter()
 const { isSignIn } = storeToRefs(useAuth())
 
+const { setBanner } = useBanner()
+
 const onSignOut = async () => {
-  await signOut()
-  router.push({ name: 'signIn' })
+  try {
+    await signOut()
+    router.push({ name: 'signIn' })
+  } catch (error) {
+    let mes: string = ''
+    if (error instanceof Error) {
+      mes = error.message
+    }
+    setBanner('Error', 'Failed to SignOut', mes)
+  }
 }
 </script>
 

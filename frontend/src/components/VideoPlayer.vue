@@ -39,7 +39,9 @@ const setupPlayer = () => {
         src: props.url,
         type: props.contentType
       }
-    ]
+    ],
+    // HLS のプレイリストと分割ファイルは XHR で読むので、認証の cookie を送らせる
+    html5: { vhs: { withCredentials: true } }
   }
 
   if (!videoRef.value) return

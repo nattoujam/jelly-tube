@@ -4,6 +4,9 @@ class GraphqlController < ApplicationController
   # but you'll have to authenticate your user separately
   # protect_from_forgery with: :null_session
 
+  # 同じホストの別 port のページからは SameSite の cookie が付いた form 送信ができるため、
+  # CSRF を防ぐように /graphql は cookie だけでは認証しない
+  before_action :ignore_auth_cookie
   before_action :authenticate_api_v1_user!
 
   def execute
@@ -21,6 +24,10 @@ class GraphqlController < ApplicationController
   end
 
   private
+
+  def ignore_auth_cookie
+    request.cookies.delete(DeviseTokenAuth.cookie_name)
+  end
 
   # Handle variables in form data, JSON body, or a blank value
   def prepare_variables(variables_param)

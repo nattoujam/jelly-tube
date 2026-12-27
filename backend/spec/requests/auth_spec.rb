@@ -47,6 +47,30 @@ RSpec.describe 'Auth API', :aggregate_failures, type: :request do
       end
     end
 
+    context 'URL が http のとき' do
+      before { sign_in(email: user.email, password: 'password') }
+
+      it 'secure を付けずに、HttpOnly で SameSite=Strict の cookie を返す' do
+        cookie = Array(response.headers['set-cookie']).grep(/\Ajelly-tube-auth=/)
+
+        expect(cookie.size).to eq(1)
+        expect(cookie[0]).to match(/; httponly/i)
+        expect(cookie[0]).to match(/; samesite=strict/i)
+        expect(cookie[0]).not_to match(/; secure/i)
+      end
+    end
+
+    context 'frontend の Origin から送ったとき' do
+      before do
+        post '/api/v1/auth/sign_in', params: { email: user.email, password: 'password' },
+                                     headers: { 'Origin' => 'http://localhost:4000' }, as: :json
+      end
+
+      it 'cookie を使うことを許可する' do
+        expect(response.headers['access-control-allow-credentials']).to eq('true')
+      end
+    end
+
     context 'password が違うとき' do
       before { sign_in(email: user.email, password: 'wrong-password') }
 

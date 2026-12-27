@@ -19,9 +19,6 @@ Rails.application.configure do
   # or in config/master.key. This key is used to decrypt credentials (and other encrypted files).
   # config.require_master_key = true
 
-  # public/videos の動画を Rails から配信しているため、無効にすると再生できなくなる
-  config.public_file_server.enabled = true
-
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 
