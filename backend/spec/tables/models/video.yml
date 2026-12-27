@@ -4,33 +4,6 @@
       戻り値: { tmpdir: . }
 
 テスト:
-  - describe: Video.valid_title?
-    ケース:
-      - 条件: 通常の文字列のとき
-        引数: { title: foo }
-        期待:
-          - 戻り値: true
-
-      - 条件: '"/" を含むとき'
-        引数: { title: a/b }
-        期待:
-          - 戻り値: false
-
-      - 条件: '"." で始まるとき'
-        引数: { title: .hls }
-        期待:
-          - 戻り値: false
-
-      - 条件: 空文字のとき
-        引数: { title: "" }
-        期待:
-          - 戻り値: false
-
-      - 条件: nil のとき
-        引数: { title: null }
-        期待:
-          - 戻り値: false
-
   - describe: Video.titles
     ケース:
       - 条件: ディレクトリとファイルがあるとき
@@ -54,6 +27,27 @@
           - 関数: FileUtils.mkdir_p
             引数: [{ tmpdir: videos/.upload }]
         引数: { title: .upload }
+        期待:
+          - 例外: ActiveRecord::RecordNotFound
+
+      - 条件: title が "/" を含むとき
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos/a/b }]
+        引数: { title: a/b }
+        期待:
+          - 例外: ActiveRecord::RecordNotFound
+
+      - 条件: title が空文字のとき
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos }]
+        引数: { title: "" }
+        期待:
+          - 例外: ActiveRecord::RecordNotFound
+
+      - 条件: title が nil のとき
+        引数: { title: null }
         期待:
           - 例外: ActiveRecord::RecordNotFound
 

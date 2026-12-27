@@ -11,40 +11,6 @@ RSpec.describe Video, :aggregate_failures, type: :model do
 
   after { FileUtils.remove_entry(tmpdir) }
 
-  describe '.valid_title?' do
-    subject(:result) { described_class.valid_title?(title) }
-
-    context '通常の文字列のとき' do
-      let(:title) { 'foo' }
-
-      it { expect(result).to be(true) }
-    end
-
-    context '"/" を含むとき' do
-      let(:title) { 'a/b' }
-
-      it { expect(result).to be(false) }
-    end
-
-    context '"." で始まるとき' do
-      let(:title) { '.hls' }
-
-      it { expect(result).to be(false) }
-    end
-
-    context '空文字のとき' do
-      let(:title) { '' }
-
-      it { expect(result).to be(false) }
-    end
-
-    context 'nil のとき' do
-      let(:title) { nil }
-
-      it { expect(result).to be(false) }
-    end
-  end
-
   describe '.titles' do
     subject(:result) { described_class.titles }
 
@@ -75,6 +41,28 @@ RSpec.describe Video, :aggregate_failures, type: :model do
       let(:title) { '.upload' }
 
       before { FileUtils.mkdir_p(tmpdir.join('videos/.upload')) }
+
+      it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
+    end
+
+    context 'title が "/" を含むとき' do
+      let(:title) { 'a/b' }
+
+      before { FileUtils.mkdir_p(tmpdir.join('videos/a/b')) }
+
+      it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
+    end
+
+    context 'title が空文字のとき' do
+      let(:title) { '' }
+
+      before { FileUtils.mkdir_p(tmpdir.join('videos')) }
+
+      it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
+    end
+
+    context 'title が nil のとき' do
+      let(:title) { nil }
 
       it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
     end

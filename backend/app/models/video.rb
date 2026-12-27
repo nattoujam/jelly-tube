@@ -35,11 +35,6 @@ class Video
       root.children.select(&:directory?).map { |dir| dir.basename.to_s }.select { |title| valid_title?(title) }.sort
     end
 
-    # title をそのままディレクトリ名に使うため、root の外や root 直下の作業用ディレクトリを指す title を受け付けないようにしている
-    def valid_title?(title)
-      title.present? && !title.include?('/') && !title.start_with?('.')
-    end
-
     # 受け取った動画を rename で root の下へ移せるように、root と同じ filesystem に作る
     def upload_tempfile
       FileUtils.mkdir_p(root.join(UPLOAD_DIR))
@@ -80,6 +75,11 @@ class Video
     end
 
     private
+
+    # title をそのままディレクトリ名に使うため、root の外や root 直下の作業用ディレクトリを指す title を受け付けないようにしている
+    def valid_title?(title)
+      title.present? && !title.include?('/') && !title.start_with?('.')
+    end
 
     # utf8mb4_bin は比較で末尾の空白を無視するため、"foo " を作ると "foo" の tag の関連まで消えてしまう。
     # 手で置いた既存のディレクトリが一覧から消えないように、valid_title? には含めない
