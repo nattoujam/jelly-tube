@@ -4,6 +4,7 @@ require 'tempfile'
 class Video
   include ActiveModel::Model
   include ActiveModel::Attributes
+  include Video::Storage
 
   SOURCE_NAME = 'source.mp4'.freeze
   THUMBNAIL_NAME = 'thumbnail.jpg'.freeze
@@ -56,26 +57,32 @@ class Video
     def create!(title:, source_file:, thumbnail_file:, tags:)
       new(title: title, source_file: source_file, thumbnail_file: thumbnail_file).validate!(:create)
 
-      files = { SOURCE_NAME => source_file, THUMBNAIL_NAME => thumbnail_file }
       dir = root.join(title)
       TagVideoRelation.transaction do
-        # 動画のディレクトリを手で消すと関連だけが残り、同じ title で作り直すと一意制約で失敗するか古い tag が付くため
-        TagVideoRelation.where(video_title: title).delete_all
-        tags.each { |tag| TagVideoRelation.create!(tag: tag, video_title: title) }
-
-        FileUtils.mkdir_p(dir)
-        files.each do |name, file|
-          path = dir.join(name)
-          FileUtils.mv(file.path, path)
-          # Tempfile は所有者だけが読める権限で作られるため、umask どおりの権限に直す
-          File.chmod(0o666 & ~File.umask, path)
-        end
+        replace_relations(title, tags)
+        move_files(dir, SOURCE_NAME => source_file, THUMBNAIL_NAME => thumbnail_file)
       rescue StandardError
         FileUtils.rm_rf(dir)
         raise
       end
 
       new(title: title)
+    end
+
+    # 動画のディレクトリを手で消すと関連だけが残り、同じ title で作り直すと一意制約で失敗するか古い tag が付くため
+    def replace_relations(title, tags)
+      TagVideoRelation.where(video_title: title).delete_all
+      tags.each { |tag| TagVideoRelation.create!(tag: tag, video_title: title) }
+    end
+
+    def move_files(dir, files)
+      FileUtils.mkdir_p(dir)
+      files.each do |name, file|
+        path = dir.join(name)
+        FileUtils.mv(file.path, path)
+        # Tempfile は所有者だけが読める権限で作られるため、umask どおりの権限に直す
+        File.chmod(0o666 & ~File.umask, path)
+      end
     end
   end
 
@@ -89,37 +96,6 @@ class Video
 
   def tags
     Tag.joins(:tag_video_relations).where(tag_video_relations: { video_title: title })
-  end
-
-  def video_path
-    existing_public_path(SOURCE_NAME)
-  end
-
-  def m3u8_path
-    existing_public_path(HLS_DIR, PLAYLIST_NAME)
-  end
-
-  def thumbnail_path
-    existing_public_path(THUMBNAIL_NAME)
-  end
-
-  def source_path
-    dir.join(SOURCE_NAME).to_s
-  end
-
-  # プレイリストの有無で配信できるかを判定しているため、ブロックには別のディレクトリを渡し、書き終えてから hls に rename する
-  def store_hls!
-    hls_dir = dir.join(HLS_DIR)
-    work_dir = dir.join(".#{HLS_DIR}")
-    FileUtils.rm_rf(work_dir)
-    FileUtils.mkdir(work_dir)
-
-    yield work_dir.to_s
-
-    FileUtils.rm_rf(hls_dir)
-    File.rename(work_dir, hls_dir)
-  ensure
-    FileUtils.rm_rf(work_dir)
   end
 
   def destroy
@@ -146,23 +122,5 @@ class Video
 
       errors.add(attribute, "must be a #{extension} file")
     end
-  end
-
-  # インスタンスからのファイルの読み書きと削除は、すべてこのパスの下で行う。
-  # 検証を通っていない title がコードから渡っても、root やその外に及ばないように、ここでも確かめる
-  def dir
-    path = self.class.root.join(title)
-    raise ArgumentError, "not a directory directly under videos: #{title.inspect}" unless path.parent == self.class.root
-
-    path
-  end
-
-  def existing_public_path(*names)
-    public_path(*names) if dir.join(*names).file?
-  end
-
-  def public_path(*names)
-    segments = [self.class.root.relative_path_from(Rails.public_path).to_s, title, *names]
-    "/#{segments.map { |segment| ERB::Util.url_encode(segment) }.join('/')}"
   end
 end
