@@ -1,6 +1,9 @@
 require_relative "boot"
 
-require "rails/all"
+require "rails"
+require "active_record/railtie"
+require "active_job/railtie"
+require "action_controller/railtie"
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
@@ -21,7 +24,6 @@ module App
     # config.eager_load_paths << Rails.root.join("extras")
 
     config.active_job.queue_adapter = :sidekiq
-    config.active_storage.variant_processor = :disabled
 
     # Only loads a smaller set of middleware suitable for API only apps.
     # Middleware like session, flash, cookies can be added back manually.
@@ -35,6 +37,7 @@ module App
       end if File.exist?(env_file)
     end
 
+    # devise_token_auth が session を使うため、外すと認証済みのリクエストが 500 になる
     config.session_store :cookie_store, key: 'jelly-tube-session'
     config.middleware.use ActionDispatch::Cookies
     config.middleware.use config.session_store, config.session_options

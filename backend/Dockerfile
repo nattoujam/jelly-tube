@@ -47,7 +47,7 @@ COPY --from=build /rails /rails
 # Run and own only the runtime files as a non-root user for security
 RUN addgroup -S -g 1000 rails && \
     adduser -D -u 1000 -G rails -s /bin/bash rails && \
-    chown -R rails:rails db log storage tmp
+    chown -R rails:rails db log tmp
 USER 1000:1000
 
 # Entrypoint prepares the database.
