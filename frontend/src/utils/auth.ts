@@ -28,8 +28,7 @@ export const signUp = async (email: string, password: string) => {
   try {
     const res = await authClient.post('', {
       email,
-      password,
-      confirm_success_url: window.location.origin
+      password
     })
 
     const authInfo = {
