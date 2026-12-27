@@ -12,8 +12,6 @@ module Mutations
       M3u8ConverterJob.perform_later(video.title)
 
       { video: video }
-    rescue Video::InvalidTitle => e
-      raise GraphQL::ExecutionError.new(e.message, extensions: { code: Error::GraphqlError.codes[:invalid] })
     end
   end
 end

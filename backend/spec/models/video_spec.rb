@@ -68,7 +68,7 @@ RSpec.describe Video, :aggregate_failures, type: :model do
     context 'title のディレクトリが無いとき' do
       let(:title) { 'foo' }
 
-      it { expect { result }.to raise_error(Video::NotFound) }
+      it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
     end
 
     context 'title が "." で始まるとき' do
@@ -76,7 +76,7 @@ RSpec.describe Video, :aggregate_failures, type: :model do
 
       before { FileUtils.mkdir_p(tmpdir.join('videos/.upload')) }
 
-      it { expect { result }.to raise_error(Video::NotFound) }
+      it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
     end
 
     context 'title のディレクトリがあるとき' do

@@ -131,7 +131,7 @@ end
     - 条件: title のディレクトリが無いとき
       引数: { title: foo }
       期待:
-        - 例外: Video::NotFound
+        - 例外: ActiveRecord::RecordNotFound
 ```
 
 ```ruby
@@ -141,7 +141,7 @@ describe '.find' do
   context 'title のディレクトリが無いとき' do
     let(:title) { 'foo' }
 
-    it { expect { result }.to raise_error(Video::NotFound) }
+    it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
   end
 end
 ```
@@ -259,7 +259,7 @@ end
 | 受け取るはずの引数 | `- { 関数: Video.find, 引数: [foo] }` | `allow(Video).to receive(:find).with('foo')` |
 | 受け取るはずのキーワード引数 | `- { 関数: Video.create!, キーワード引数: { title: foo } }` | `allow(Video).to receive(:create!).with(title: 'foo')` |
 | 引数なしで呼ばれるはず | `- { 関数: Video.titles, 引数: [] }` | `allow(Video).to receive(:titles).with(no_args)` |
-| 投げる例外 | `- { 関数: Video.find, 例外: Video::NotFound }` | `allow(Video).to receive(:find).and_raise(Video::NotFound)` |
+| 投げる例外 | `- { 関数: Video.find, 例外: ActiveRecord::RecordNotFound }` | `allow(Video).to receive(:find).and_raise(ActiveRecord::RecordNotFound)` |
 | 続けて呼ぶ関数 | `- { 関数: Rails.cache.read, 引数: [foo], 戻り値: bar }` | `allow(Rails.cache).to receive(:read).with('foo').and_return('bar')` |
 | 渡されたブロックを 1 回呼ぶ | `- { 関数: Video#store_hls!, ブロックに渡す: work }` | `allow(video).to receive(:store_hls!).and_yield('work')` |
 
@@ -339,7 +339,7 @@ end
 | 返した配列 | `- 戻り値: [bar, foo]` | `expect(result.size).to eq(2)`<br>`expect(result[0]).to eq('bar')`<br>`expect(result[1]).to eq('foo')` |
 | 返したオブジェクトの属性 | `- 戻り値: { 属性: { title: foo } }` | `expect(result).to have_attributes(title: 'foo')` |
 | 返した配列の、要素の属性 | `- 戻り値: [{ 属性: { title: bar } }, { 属性: { title: foo } }]` | `expect(result.size).to eq(2)`<br>`expect(result[0]).to have_attributes(title: 'bar')`<br>`expect(result[1]).to have_attributes(title: 'foo')` |
-| 投げた例外のクラス | `- 例外: Video::NotFound` | `expect { result }.to raise_error(Video::NotFound)` |
+| 投げた例外のクラス | `- 例外: ActiveRecord::RecordNotFound` | `expect { result }.to raise_error(ActiveRecord::RecordNotFound)` |
 | validation のエラーが付いた | `- エラー: { name: taken }` | `expect(tag.errors).to be_of_kind(:name, :taken)` |
 | validation のエラーが無い | `- エラー: {}` | `expect(tag.errors).to be_empty` |
 
@@ -356,7 +356,7 @@ end
 | 関数が返す値 | `- { 関数: File.exist?, 引数: [{ tmpdir: videos/foo }], 戻り値: false }` | `expect(File.exist?(tmpdir.join('videos/foo'))).to be(false)` |
 | 続けて呼ぶ関数が返す値 | `- { 関数: Rails.cache.exist?, 引数: [foo], 戻り値: true }` | `expect(Rails.cache.exist?('foo')).to be(true)` |
 | 対象の関数が返す値 | `- { 関数: Video#can_streaming, 戻り値: true }` | `expect(video.can_streaming).to be(true)` |
-| 関数が投げる例外 | `- { 関数: Video.find, 引数: [foo], 例外: Video::NotFound }` | `expect { described_class.find('foo') }.to raise_error(Video::NotFound)` |
+| 関数が投げる例外 | `- { 関数: Video.find, 引数: [foo], 例外: ActiveRecord::RecordNotFound }` | `expect { described_class.find('foo') }.to raise_error(ActiveRecord::RecordNotFound)` |
 
 ### 呼ばれた回数（`関数` と `回数`）
 

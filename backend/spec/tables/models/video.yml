@@ -47,7 +47,7 @@
       - 条件: title のディレクトリが無いとき
         引数: { title: foo }
         期待:
-          - 例外: Video::NotFound
+          - 例外: ActiveRecord::RecordNotFound
 
       - 条件: title が "." で始まるとき
         事前:
@@ -55,7 +55,7 @@
             引数: [{ tmpdir: videos/.upload }]
         引数: { title: .upload }
         期待:
-          - 例外: Video::NotFound
+          - 例外: ActiveRecord::RecordNotFound
 
       - 条件: title のディレクトリがあるとき
         事前:

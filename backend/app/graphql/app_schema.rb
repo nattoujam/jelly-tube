@@ -23,4 +23,12 @@ class AppSchema < GraphQL::Schema
 
   # Stop validating when it encounters this many errors:
   validate_max_errors(100)
+
+  rescue_from(ActiveRecord::RecordNotFound) do |err|
+    raise GraphQL::ExecutionError.new(err.message, extensions: { code: 'NOT_FOUND' })
+  end
+
+  rescue_from(Video::InvalidTitle) do |err|
+    raise GraphQL::ExecutionError.new(err.message, extensions: { code: 'INVALID' })
+  end
 end

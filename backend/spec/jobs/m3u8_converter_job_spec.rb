@@ -49,9 +49,9 @@ RSpec.describe M3u8ConverterJob, :aggregate_failures, type: :job do
       let(:m3u8_converter_job) { described_class.new }
       let(:title) { 'foo' }
 
-      before { allow(Video).to receive(:find).with('foo').and_raise(Video::NotFound) }
+      before { allow(Video).to receive(:find).with('foo').and_raise(ActiveRecord::RecordNotFound) }
 
-      it { expect { result }.to raise_error(Video::NotFound) }
+      it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
     end
   end
 end

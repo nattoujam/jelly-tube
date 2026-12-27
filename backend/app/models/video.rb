@@ -2,7 +2,6 @@ require 'fileutils'
 require 'tempfile'
 
 class Video
-  class NotFound < StandardError; end
   class InvalidTitle < StandardError; end
 
   HLS_DIR = 'hls'.freeze
@@ -21,7 +20,9 @@ class Video
     end
 
     def find(title)
-      raise NotFound, "video not found: #{title}" unless valid_title?(title) && root.join(title).directory?
+      unless valid_title?(title) && root.join(title).directory?
+        raise ActiveRecord::RecordNotFound, "video not found: #{title}"
+      end
 
       new(title)
     end

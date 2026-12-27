@@ -47,7 +47,7 @@
         mock:
           - 関数: Video.find
             引数: [foo]
-            例外: Video::NotFound
+            例外: ActiveRecord::RecordNotFound
         引数: { title: foo }
         期待:
-          - 例外: Video::NotFound
+          - 例外: ActiveRecord::RecordNotFound
