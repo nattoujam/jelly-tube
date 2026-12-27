@@ -83,7 +83,9 @@ const { setBanner } = useBanner()
 const createVideoMutation = gql`
   mutation createVideo($title: String!, $movie: Upload!, $thumbnail: Upload!, $tagIds: [Int!]!) {
     createVideo(input: { title: $title, movie: $movie, thumbnail: $thumbnail, tagIds: $tagIds }) {
-      clientMutationId
+      video {
+        id
+      }
     }
   }
 `
