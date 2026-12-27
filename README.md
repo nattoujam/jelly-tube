@@ -43,13 +43,19 @@ sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout .certs/server.k
    cp backend/.env.template backend/.env
    ```
 
-3. git の hook を有効にする。backend の変更をコミットするときに、[テストの仕様](backend/spec/tables/README.md)と生成された RSpec が一致しているかを検査する
+3. frontend の `.env.development` を作る
+
+   ```
+   cp frontend/.env.development.template frontend/.env.development
+   ```
+
+4. git の hook を有効にする。backend の変更をコミットするときに、[テストの仕様](backend/spec/tables/README.md)と生成された RSpec が一致しているかを検査する
 
    ```
    git config core.hooksPath .githooks
    ```
 
-4. backend と frontend を起動
+5. backend と frontend を起動
 
    ```
    # backend
