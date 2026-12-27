@@ -2,8 +2,10 @@ require 'fileutils'
 require 'tempfile'
 
 class Video
-  class InvalidTitle < StandardError; end
+  class Invalid < StandardError; end
 
+  SOURCE_NAME = 'source.mp4'.freeze
+  THUMBNAIL_NAME = 'thumbnail.jpg'.freeze
   HLS_DIR = 'hls'.freeze
   PLAYLIST_NAME = 'index.m3u8'.freeze
   UPLOAD_DIR = '.upload'.freeze
@@ -45,16 +47,24 @@ class Video
     end
 
     def create!(title:, source_file:, thumbnail_file:, tags:)
-      raise InvalidTitle, "invalid title: #{title}" unless valid_title?(title)
-      raise InvalidTitle, "already exists: #{title}" if root.join(title).exist?
+      raise Invalid, "invalid title: #{title}" unless valid_title?(title)
+      raise Invalid, "already exists: #{title}" if root.join(title).exist?
+
+      files = { SOURCE_NAME => source_file, THUMBNAIL_NAME => thumbnail_file }
+      files.each do |name, file|
+        extension = File.extname(name)
+        next if File.extname(file.original_filename).casecmp?(extension)
+
+        raise Invalid, "not a #{extension} file: #{file.original_filename}"
+      end
 
       dir = root.join(title)
       TagVideoRelation.transaction do
         tags.each { |tag| TagVideoRelation.create!(tag: tag, video_title: title) }
 
         FileUtils.mkdir_p(dir)
-        { 'source' => source_file, 'thumbnail' => thumbnail_file }.each do |basename, file|
-          path = dir.join("#{basename}#{File.extname(file.original_filename)}")
+        files.each do |name, file|
+          path = dir.join(name)
           FileUtils.mv(file.path, path)
           # Tempfile は所有者だけが読める権限で作られるため、umask どおりの権限に直す
           File.chmod(0o666 & ~File.umask, path)
@@ -85,7 +95,7 @@ class Video
   end
 
   def video_path
-    source && public_path(source.basename.to_s)
+    existing_public_path(SOURCE_NAME)
   end
 
   def m3u8_path
@@ -93,15 +103,11 @@ class Video
   end
 
   def thumbnail_path
-    thumbnail && public_path(thumbnail.basename.to_s)
-  end
-
-  def content_type
-    source && Rack::Mime.mime_type(source.extname)
+    existing_public_path(THUMBNAIL_NAME)
   end
 
   def source_path
-    source&.to_s
+    dir.join(SOURCE_NAME).to_s
   end
 
   # プレイリストの有無で配信できるかを判定しているため、ブロックには別のディレクトリを渡し、書き終えてから hls に rename する
@@ -130,16 +136,8 @@ class Video
     self.class.root.join(title)
   end
 
-  def source
-    file_starting_with('source.')
-  end
-
-  def thumbnail
-    file_starting_with('thumbnail.')
-  end
-
-  def file_starting_with(prefix)
-    dir.children.find { |path| path.file? && path.basename.to_s.start_with?(prefix) }
+  def existing_public_path(*names)
+    public_path(*names) if dir.join(*names).file?
   end
 
   def public_path(*names)

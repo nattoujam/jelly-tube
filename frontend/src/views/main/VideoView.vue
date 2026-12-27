@@ -45,7 +45,6 @@ const videosQuery = gql`
       canStreaming
       videoPath
       m3u8Path
-      contentType
       tags {
         id
         name
@@ -72,9 +71,7 @@ const path = computed(() => {
   const p = mode.value === 'm3u8' ? video.value?.m3u8Path : video.value?.videoPath
   return p && backendUrl(p)
 })
-const contentType = computed(() =>
-  mode.value === 'm3u8' ? 'application/x-mpegURL' : video.value?.contentType
-)
+const contentType = computed(() => (mode.value === 'm3u8' ? 'application/x-mpegURL' : 'video/mp4'))
 const tags = computed(() => query.result.value?.video?.tags)
 </script>
 

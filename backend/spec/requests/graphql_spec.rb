@@ -159,7 +159,7 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
     context 'mp4 の動画と jpg の画像のとき' do
       let(:tag) { create(:tag, name: 'music') }
 
-      before { post_create_video(tag_ids: [tag.id.to_s]) }
+      before { post_create_video(movie: 'movie.MP4', thumbnail: 'image.JPG', tag_ids: [tag.id.to_s]) }
 
       it '作った動画を返す' do
         expect(data('createVideo', 'video', 'id')).to eq('foo')
@@ -172,8 +172,35 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
         expect(data('createVideo', 'video', 'tags', 0)).to eq('id' => tag.id.to_s, 'name' => 'music')
       end
 
+      it '固定の名前で保存する' do
+        expect(videos_dir.join('foo/source.mp4').read).to eq('movie.MP4')
+        expect(videos_dir.join('foo/thumbnail.jpg').read).to eq('image.JPG')
+      end
+
       it '変換 job を enqueue する' do
         expect(M3u8ConverterJob).to have_received(:perform_later).with('foo').once
+      end
+    end
+
+    context '動画が mp4 ではないとき' do
+      before { post_create_video(movie: 'movie.webm') }
+
+      it 'INVALID を返し、ディレクトリを残さない' do
+        expect(errors.size).to eq(1)
+        expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
+        expect(videos_dir.join('foo')).not_to exist
+        expect(M3u8ConverterJob).not_to have_received(:perform_later)
+      end
+    end
+
+    context '画像が jpg ではないとき' do
+      before { post_create_video(thumbnail: 'image.png') }
+
+      it 'INVALID を返し、ディレクトリを残さない' do
+        expect(errors.size).to eq(1)
+        expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
+        expect(videos_dir.join('foo')).not_to exist
+        expect(M3u8ConverterJob).not_to have_received(:perform_later)
       end
     end
 

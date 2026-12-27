@@ -28,7 +28,7 @@ class AppSchema < GraphQL::Schema
     raise GraphQL::ExecutionError.new(err.message, extensions: { code: 'NOT_FOUND' })
   end
 
-  rescue_from(Video::InvalidTitle, ActiveRecord::RecordInvalid) do |err|
+  rescue_from(Video::Invalid, ActiveRecord::RecordInvalid) do |err|
     raise GraphQL::ExecutionError.new(err.message, extensions: { code: 'INVALID' })
   end
 end
