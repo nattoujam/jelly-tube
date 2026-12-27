@@ -81,7 +81,7 @@ import { useBanner } from '@/stores/banner'
 const { setBanner } = useBanner()
 
 const createVideoMutation = gql`
-  mutation createVideo($title: String!, $movie: Upload!, $thumbnail: Upload!, $tagIds: [Int!]!) {
+  mutation createVideo($title: String!, $movie: Upload!, $thumbnail: Upload!, $tagIds: [ID!]!) {
     createVideo(input: { title: $title, movie: $movie, thumbnail: $thumbnail, tagIds: $tagIds }) {
       video {
         id
@@ -99,7 +99,7 @@ const {
     title: title.value,
     movie: video.value,
     thumbnail: thumbnail.value,
-    tagIds: selectedTagIds.value.map((tag) => Number.parseInt(tag))
+    tagIds: selectedTagIds.value
   },
   context: {
     fetchOptions: {

@@ -5,7 +5,7 @@ module Mutations
     argument :title, String, required: true
     argument :movie, ApolloUploadServer::Upload, required: true
     argument :thumbnail, ApolloUploadServer::Upload, required: true
-    argument :tag_ids, [Int]
+    argument :tag_ids, [ID]
 
     def resolve(title:, movie:, thumbnail:, tag_ids:)
       video = Video.create!(title: title, source_file: movie, thumbnail_file: thumbnail, tags: Tag.find(tag_ids))

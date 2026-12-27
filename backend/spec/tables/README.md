@@ -21,7 +21,7 @@
 | 対象 | 仕様 | 生成される RSpec |
 |---|---|---|
 | `app/models/tag.rb` | `spec/tables/models/tag.yml` | `spec/models/tag_spec.rb` |
-| `lib/error/graphql_error.rb` | `spec/tables/lib/error/graphql_error.yml` | `spec/lib/error/graphql_error_spec.rb` |
+| `lib/foo.rb` | `spec/tables/lib/foo.yml` | `spec/lib/foo_spec.rb` |
 
 `backend/` で次を実行すると、すべての仕様から RSpec が生成される。
 

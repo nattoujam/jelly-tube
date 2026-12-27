@@ -43,7 +43,7 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
 
   def create_video_query
     <<~GRAPHQL
-      mutation($title: String!, $movie: Upload!, $thumbnail: Upload!, $tagIds: [Int!]!) {
+      mutation($title: String!, $movie: Upload!, $thumbnail: Upload!, $tagIds: [ID!]!) {
         createVideo(input: { title: $title, movie: $movie, thumbnail: $thumbnail, tagIds: $tagIds }) {
           video { id videoPath thumbnailPath tags { id name } }
         }
@@ -159,7 +159,7 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
     context 'mp4 の動画と jpg の画像のとき' do
       let(:tag) { create(:tag, name: 'music') }
 
-      before { post_create_video(tag_ids: [tag.id]) }
+      before { post_create_video(tag_ids: [tag.id.to_s]) }
 
       it '作った動画を返す' do
         expect(data('createVideo', 'video', 'id')).to eq('foo')
@@ -243,6 +243,32 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
         expect(errors.size).to eq(1)
         expect(errors[0].dig('extensions', 'code')).to eq('NOT_FOUND')
         expect(M3u8ConverterJob).not_to have_received(:perform_later)
+      end
+    end
+  end
+
+  describe 'createTag mutation' do
+    let(:query) { 'mutation($name: String!) { createTag(input: { name: $name }) { tag { name } } }' }
+
+    context '新しい name のとき' do
+      before { post_graphql(query, name: 'music') }
+
+      it 'tag を作る' do
+        expect(data('createTag', 'tag')).to eq('name' => 'music')
+        expect(Tag.where(name: 'music').count).to eq(1)
+      end
+    end
+
+    context '同じ name の tag があるとき' do
+      before do
+        create(:tag, name: 'music')
+        post_graphql(query, name: 'music')
+      end
+
+      it 'INVALID を返し、tag を増やさない' do
+        expect(errors.size).to eq(1)
+        expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
+        expect(Tag.count).to eq(1)
       end
     end
   end
