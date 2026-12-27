@@ -153,9 +153,9 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
         post_graphql(query)
       end
 
-      it 'NOT_FOUND を返し、動画を消さない' do
+      it 'エラーを返し、動画を消さない' do
         expect(errors.size).to eq(1)
-        expect(errors[0].dig('extensions', 'code')).to eq('NOT_FOUND')
+        expect(errors[0]['message']).to eq('No video directories found')
         expect(Video.count).to eq(1)
       end
     end

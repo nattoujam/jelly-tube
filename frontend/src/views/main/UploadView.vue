@@ -71,10 +71,8 @@ import ThumbnailGenerator from '@/components/ThumbnailGenerator.vue'
 import Input from '@/components/Input.vue'
 
 import { type Ref, ref, computed, watch } from 'vue'
-import { useMutation } from '@vue/apollo-composable'
+import { useQuery, useMutation } from '@vue/apollo-composable'
 import gql from 'graphql-tag'
-import { useQuery, provideApolloClient } from '@vue/apollo-composable'
-import apolloClient from '@/utils/apolloClient'
 import type { UploadProgressOptions } from '@/utils/fetchWithUploadProgress'
 import { useBanner } from '@/stores/banner'
 
@@ -143,7 +141,7 @@ const tagListQuery = gql`
     }
   }
 `
-const query = provideApolloClient(apolloClient)(() => useQuery(tagListQuery))
+const query = useQuery(tagListQuery)
 
 const title: Ref<string> = ref('')
 const video: Ref<File | null> = ref(null)

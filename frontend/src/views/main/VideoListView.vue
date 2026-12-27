@@ -79,9 +79,8 @@ import Tag from '@/components/Tag.vue'
 
 import { type Ref, ref, computed } from 'vue'
 
-import { useQuery, provideApolloClient, useMutation } from '@vue/apollo-composable'
+import { useQuery, useMutation } from '@vue/apollo-composable'
 import gql from 'graphql-tag'
-import apolloClient from '@/utils/apolloClient'
 
 import { useBanner } from '@/stores/banner'
 
@@ -108,11 +107,9 @@ const videoListQuery = gql`
     }
   }
 `
-const query = provideApolloClient(apolloClient)(() =>
-  useQuery(videoListQuery, null, () => ({
-    fetchPolicy: 'cache-and-network'
-  }))
-)
+const query = useQuery(videoListQuery, null, () => ({
+  fetchPolicy: 'cache-and-network'
+}))
 
 const importVideosMutation = gql`
   mutation importVideosMutation {

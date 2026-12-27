@@ -29,9 +29,8 @@ import { type Ref, ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import VideoPlayer from '@/components/VideoPlayer.vue'
 
-import { useQuery, provideApolloClient } from '@vue/apollo-composable'
+import { useQuery } from '@vue/apollo-composable'
 import gql from 'graphql-tag'
-import apolloClient from '@/utils/apolloClient'
 import { backendUrl } from '@/utils/backendUrl'
 
 const route = useRoute()
@@ -51,12 +50,10 @@ const videosQuery = gql`
     }
   }
 `
-const query = provideApolloClient(apolloClient)(() =>
-  useQuery(
-    videosQuery,
-    () => ({ id: route.params.id }),
-    () => ({ fetchPolicy: 'cache-and-network' })
-  )
+const query = useQuery(
+  videosQuery,
+  () => ({ id: route.params.id }),
+  () => ({ fetchPolicy: 'cache-and-network' })
 )
 
 const video = computed(() => query.result.value?.video)

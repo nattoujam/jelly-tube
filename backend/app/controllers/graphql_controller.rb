@@ -9,7 +9,7 @@ class GraphqlController < ApplicationController
   before_action :authenticate_api_v1_user!
 
   def execute
-    variables = prepare_variables(params[:variables])
+    variables = params[:variables]&.to_unsafe_hash # GraphQL-Ruby will validate name and type of incoming variables.
     query = params[:query]
     operation_name = params[:operationName]
     context = { current_user: current_api_v1_user }
@@ -25,23 +25,6 @@ class GraphqlController < ApplicationController
 
   def ignore_auth_cookie
     request.cookies.delete(DeviseTokenAuth.cookie_name)
-  end
-
-  # Handle variables in form data, JSON body, or a blank value
-  def prepare_variables(variables_param)
-    case variables_param
-    when String then parse_json_variables(variables_param)
-    when Hash then variables_param
-    when ActionController::Parameters then variables_param.to_unsafe_hash # GraphQL-Ruby validates name and type
-    when nil then {}
-    else raise ArgumentError, "Unexpected parameter: #{variables_param}"
-    end
-  end
-
-  def parse_json_variables(variables_param)
-    return {} if variables_param.blank?
-
-    JSON.parse(variables_param) || {}
   end
 
   def handle_error_in_development(error)

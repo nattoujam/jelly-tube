@@ -13,7 +13,6 @@
 </template>
 
 <script setup lang="ts">
-import { defineModel, defineEmits } from 'vue'
 import ModalBase from '@/views/modal/ModalBase.vue'
 
 const model = defineModel<boolean>()

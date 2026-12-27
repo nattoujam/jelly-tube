@@ -46,7 +46,7 @@
           - DB: video
             属性: { trait: tagged, title: foo }
         期待:
-          - 例外: ActiveRecord::RecordNotFound
+          - 戻り値: false
           - DB: video
             件数: 1
           - DB: tag_video_relation
@@ -57,7 +57,7 @@
           - DB: video
             属性: { title: foo }
         期待:
-          - 例外: ActiveRecord::RecordNotFound
+          - 戻り値: false
           - DB: video
             件数: 1
 

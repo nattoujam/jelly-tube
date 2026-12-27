@@ -47,14 +47,15 @@ class Video < ApplicationRecord
       Tempfile.new('upload', root.join(UPLOAD_DIR))
     end
 
-    # 手で置いたディレクトリを登録し、手で消したディレクトリの動画を消す
+    # 手で置いたディレクトリを登録し、手で消したディレクトリの動画を消す。
+    # root のマウントが外れているときに、すべての動画と tag の関連を消さないため、ディレクトリが無ければ何もせず false を返す
     def import
       titles = directory_titles
-      # root のマウントが外れているときに、すべての動画と tag の関連を消さないため
-      raise ActiveRecord::RecordNotFound, 'no video directories found' if titles.empty?
+      return false if titles.empty?
 
       find_each { |video| video.destroy! unless video.directory? }
       titles.each { |title| find_or_create_by!(title: title) }
+      true
     end
 
     private
@@ -75,15 +76,15 @@ class Video < ApplicationRecord
   end
 
   def video_path
-    existing_public_path(SOURCE_NAME)
+    existing_file_path(SOURCE_NAME)
   end
 
   def m3u8_path
-    existing_public_path(HLS_DIR, PLAYLIST_NAME)
+    existing_file_path(HLS_DIR, PLAYLIST_NAME)
   end
 
   def thumbnail_path
-    existing_public_path(THUMBNAIL_NAME)
+    existing_file_path(THUMBNAIL_NAME)
   end
 
   # プレイリストの有無で配信できるかを判定しているため、ブロックには別のディレクトリを渡し、書き終えてから hls に rename する
@@ -112,11 +113,10 @@ class Video < ApplicationRecord
     raise ArgumentError, "not a directory directly under videos: #{title.inspect}"
   end
 
-  def existing_public_path(*names)
+  def existing_file_path(*names)
     return unless dir.join(*names).file?
 
-    segments = [self.class.root.relative_path_from(Rails.public_path).to_s, title, *names]
-    "/#{segments.map { |segment| ERB::Util.url_encode(segment) }.join('/')}"
+    Rails.application.routes.url_helpers.video_file_path(File.join(title, *names))
   end
 
   # title がほかの検証で不正なときは、root の外を見ないように調べない

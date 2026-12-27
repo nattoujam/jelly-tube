@@ -12,7 +12,7 @@ Rails.application.routes.draw do
 
   post '/graphql', to: 'graphql#execute'
 
-  get '/videos/*path', to: 'videos#show', format: false
+  get '/videos/*path', to: 'videos#show', format: false, as: :video_file
 
   constraints SignedInConstraint do
     mount Sidekiq::Web => '/sidekiq'

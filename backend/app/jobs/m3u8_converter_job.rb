@@ -3,17 +3,12 @@ class M3u8ConverterJob < ApplicationJob
   sidekiq_options retry: 3
   discard_on ActiveJob::DeserializationError
 
-  FFMPEG_OPTIONS = [
-    '-c:v', 'copy',
-    '-c:a', 'copy',
-    '-f', 'hls',
-    '-hls_time', '9',
-    '-hls_playlist_type', 'vod'
-  ].freeze
-
   def perform(video)
     video.store_hls! do |dir|
-      system('ffmpeg', '-i', video.source_path, *FFMPEG_OPTIONS, File.join(dir, Video::PLAYLIST_NAME), exception: true)
+      system('ffmpeg', '-i', video.source_path,
+             '-c:v', 'copy', '-c:a', 'copy',
+             '-f', 'hls', '-hls_time', '9', '-hls_playlist_type', 'vod',
+             File.join(dir, Video::PLAYLIST_NAME), exception: true)
     end
   end
 end

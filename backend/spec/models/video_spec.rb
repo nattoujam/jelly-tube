@@ -50,7 +50,7 @@ RSpec.describe Video, :aggregate_failures, type: :model do
       end
 
       specify do
-        expect { result }.to raise_error(ActiveRecord::RecordNotFound)
+        expect(result).to be(false)
         expect(described_class.count).to eq(1)
         expect(TagVideoRelation.count).to eq(1)
       end
@@ -60,7 +60,7 @@ RSpec.describe Video, :aggregate_failures, type: :model do
       before { create(:video, title: 'foo') }
 
       specify do
-        expect { result }.to raise_error(ActiveRecord::RecordNotFound)
+        expect(result).to be(false)
         expect(described_class.count).to eq(1)
       end
     end

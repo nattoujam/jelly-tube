@@ -50,9 +50,8 @@
 <script setup lang="ts">
 import { type Ref, ref, computed } from 'vue'
 
-import { useQuery, provideApolloClient, useMutation } from '@vue/apollo-composable'
+import { useQuery, useMutation } from '@vue/apollo-composable'
 import gql from 'graphql-tag'
-import apolloClient from '@/utils/apolloClient'
 
 import { useBanner } from '@/stores/banner'
 
@@ -75,11 +74,9 @@ const tagListQuery = gql`
     }
   }
 `
-const query = provideApolloClient(apolloClient)(() =>
-  useQuery(tagListQuery, null, () => ({
-    fetchPolicy: 'cache-and-network'
-  }))
-)
+const query = useQuery(tagListQuery, null, () => ({
+  fetchPolicy: 'cache-and-network'
+}))
 
 const deleteTagMutation = gql`
   mutation deleteTagMutation($id: ID!) {
