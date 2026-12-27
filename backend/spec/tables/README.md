@@ -179,17 +179,16 @@ after { FileUtils.remove_entry(tmpdir) }
 ```yaml
 - describe: M3u8ConverterJob#perform
   ケース:
-    - 条件: hls_time を渡したとき
-      引数: { title: foo, hls_time: 5 }
+    - 条件: 動画があるとき
+      引数: { title: foo }
 ```
 
 ```ruby
-subject(:result) { m3u8_converter_job.perform(title, hls_time) }
+subject(:result) { m3u8_converter_job.perform(title) }
 
-context 'hls_time を渡したとき' do
+context '動画があるとき' do
   let(:m3u8_converter_job) { described_class.new }
   let(:title) { 'foo' }
-  let(:hls_time) { 5 }
 ```
 
 - キーワード引数は `title: title` の形で、可変長引数は配列で書いて `*names` の形で渡る

@@ -3,7 +3,7 @@ class M3u8ConverterJob < ApplicationJob
     sidekiq_options retry: 3
     discard_on ActiveRecord::RecordNotFound
 
-    def perform(title, hls_time = 9)
+    def perform(title)
         video = Video.find(title)
 
         video.store_hls! do |dir|
@@ -11,7 +11,7 @@ class M3u8ConverterJob < ApplicationJob
                    '-c:v', 'copy',
                    '-c:a', 'copy',
                    '-f', 'hls',
-                   '-hls_time', hls_time.to_s,
+                   '-hls_time', '9',
                    '-hls_playlist_type', 'vod',
                    File.join(dir, Video::PLAYLIST_NAME),
                    exception: true)
