@@ -153,9 +153,9 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
         post_graphql(query)
       end
 
-      it 'エラーを返し、動画を消さない' do
+      it 'NOT_FOUND を返し、動画を消さない' do
         expect(errors.size).to eq(1)
-        expect(errors[0]['message']).to eq('No video directories found')
+        expect(errors[0].dig('extensions', 'code')).to eq('NOT_FOUND')
         expect(Video.count).to eq(1)
       end
     end
@@ -284,7 +284,7 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
 
       it 'INVALID を返す' do
         expect(errors.size).to eq(1)
-        expect(errors[0]['message']).to eq('Validation failed: Source file must be a .mp4 file')
+        expect(errors[0]['message']).to eq('movie.webm is not a .mp4 file')
         expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
       end
 
@@ -300,7 +300,7 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
 
       it 'INVALID を返す' do
         expect(errors.size).to eq(1)
-        expect(errors[0]['message']).to eq('Validation failed: Thumbnail file must be a .jpg file')
+        expect(errors[0]['message']).to eq('image.png is not a .jpg file')
         expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
       end
 
@@ -343,7 +343,6 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
       end
     end
 
-    # .upload はアップロードの受け取りで作られるため、同じ title があるかを調べないことも確かめられる
     context 'title が "." で始まるとき' do
       before { post_create_video(title: '.upload', tag_ids: [create(:tag).id.to_s]) }
 
@@ -391,7 +390,8 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
 
       it 'INVALID を返し、元のファイルを変えない' do
         expect(errors.size).to eq(1)
-        expect(errors[0]['message']).to eq('Validation failed: Title has already been taken')
+        expect(errors[0]['message']).to eq('foo already exists')
+        expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
         expect(videos_dir.join('foo/source.mp4').read).to eq('source.mp4')
         expect(Video.count).to eq(0)
       end
@@ -406,7 +406,7 @@ RSpec.describe 'GraphQL API', :aggregate_failures, type: :request do
 
       it 'INVALID を返す' do
         expect(errors.size).to eq(1)
-        expect(errors[0]['message']).to eq('Validation failed: Title has already been taken')
+        expect(errors[0]['message']).to eq('foo already exists')
         expect(errors[0].dig('extensions', 'code')).to eq('INVALID')
       end
 

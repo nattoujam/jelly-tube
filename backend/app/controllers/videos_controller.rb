@@ -6,7 +6,7 @@ class VideosController < ApplicationController
 
   def show
     env = request.env.merge('PATH_INFO' => request.path_info.delete_prefix('/videos'))
-    write_response(*Rack::Files.new(Video.root.to_s).call(env))
+    write_response(*Rack::Files.new(VideoDirectory.root.to_s).call(env))
   end
 
   private

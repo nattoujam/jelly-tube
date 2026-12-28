@@ -3,7 +3,7 @@ module Mutations
     field :videos, [Types::VideoType], null: false
 
     def resolve
-      raise GraphQL::ExecutionError, 'No video directories found' unless Video.import
+      Video.import
 
       { videos: Video.order(:title) }
     end

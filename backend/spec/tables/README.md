@@ -130,7 +130,7 @@ end
   ケース:
     - 条件: 動画の置き場所が無いとき
       期待:
-        - 例外: ActiveRecord::RecordNotFound
+        - 例外: VideoDirectory::NotFound
 ```
 
 ```ruby
@@ -138,7 +138,7 @@ describe '.import' do
   subject(:result) { described_class.import }
 
   context '動画の置き場所が無いとき' do
-    it { expect { result }.to raise_error(ActiveRecord::RecordNotFound) }
+    it { expect { result }.to raise_error(VideoDirectory::NotFound) }
   end
 end
 ```
@@ -216,7 +216,7 @@ context 'title を変えるとき' do
 | `- { 関数: FileUtils.touch, 引数: [{ 参照: ブロックの引数, パス: index.m3u8 }] }` | `let(:block) { ->(argument) { FileUtils.touch(File.join(argument, 'index.m3u8')) } }` |
 | `- 例外: RuntimeError` | `let(:block) { ->(*) { raise RuntimeError } }` |
 
-ブロックは `subject` で `video.store_hls!(&block)` のように渡る。
+ブロックは `subject` で `video_directory.store_hls(&block)` のように渡る。
 
 ## `事前`
 
@@ -258,7 +258,7 @@ end
 | 引数なしで呼ばれるはず | `- { 関数: Video.import, 引数: [] }` | `allow(Video).to receive(:import).with(no_args)` |
 | 投げる例外 | `- { 関数: Video.find, 例外: ActiveRecord::RecordNotFound }` | `allow(Video).to receive(:find).and_raise(ActiveRecord::RecordNotFound)` |
 | 続けて呼ぶ関数 | `- { 関数: Rails.cache.read, 引数: [foo], 戻り値: bar }` | `allow(Rails.cache).to receive(:read).with('foo').and_return('bar')` |
-| 渡されたブロックを 1 回呼ぶ | `- { 関数: Video#store_hls!, ブロックに渡す: work }` | `allow(video).to receive(:store_hls!).and_yield('work')` |
+| 渡されたブロックを 1 回呼ぶ | `- { 関数: VideoDirectory#store_hls, ブロックに渡す: work }` | `allow(video_directory).to receive(:store_hls).and_yield('work')` |
 
 `引数` を書くと、違う引数で呼ばれたときにテストが落ちる。省くと、どの引数でも受け取る。
 
@@ -267,7 +267,7 @@ end
 | 書き方 | 置き換わる相手 |
 |---|---|
 | `Video.find` | クラスかモジュール |
-| `Video#store_hls!` | `{ mock: Video }` が指すインスタンス |
+| `VideoDirectory#store_hls` | `{ mock: VideoDirectory }` が指すインスタンス |
 | `Kernel#system` | テストする関数を呼ぶ相手。テストするクラスが継承か include をしている関数のとき |
 | `Rails.cache.read` | `Rails.cache` が返すオブジェクト。呼ぶたびに同じオブジェクトが返る関数のときだけ使える |
 
@@ -278,8 +278,8 @@ mock:
   - 関数: Video.find
     引数: [1]
     戻り値: { mock: Video }
-  - 関数: Video#source_path
-    戻り値: foo/source.mp4
+  - 関数: Video#video_path
+    戻り値: /videos/foo/source.mp4
 ```
 
 ```ruby
@@ -287,7 +287,7 @@ let(:video) { instance_double(Video) }
 
 before do
   allow(Video).to receive(:find).with(1).and_return(video)
-  allow(video).to receive(:source_path).and_return('foo/source.mp4')
+  allow(video).to receive(:video_path).and_return('/videos/foo/source.mp4')
 end
 ```
 

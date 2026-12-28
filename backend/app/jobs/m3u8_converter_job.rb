@@ -4,11 +4,12 @@ class M3u8ConverterJob < ApplicationJob
   discard_on ActiveJob::DeserializationError
 
   def perform(video)
-    video.store_hls! do |dir|
-      system('ffmpeg', '-i', video.source_path,
+    directory = video.directory
+    directory.store_hls do |work_dir|
+      system('ffmpeg', '-i', directory.source_path,
              '-c:v', 'copy', '-c:a', 'copy',
              '-f', 'hls', '-hls_time', '9', '-hls_playlist_type', 'vod',
-             File.join(dir, Video::PLAYLIST_NAME), exception: true)
+             File.join(work_dir, VideoDirectory::PLAYLIST_NAME), exception: true)
     end
   end
 end

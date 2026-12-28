@@ -1,0 +1,116 @@
+共通:
+  mock:
+    - 関数: Rails.public_path
+      戻り値: { tmpdir: . }
+
+テスト:
+  - describe: VideoDirectory.titles
+    ケース:
+      - 条件: 動画のディレクトリのほかに、ファイルと作業用のディレクトリがあるとき
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [[{ tmpdir: videos/foo }, { tmpdir: videos/.upload }]]
+          - 関数: FileUtils.touch
+            引数: [{ tmpdir: videos/note.txt }]
+        期待:
+          - 戻り値: [foo]
+
+      - 条件: 動画のディレクトリが 1 つも無いとき
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos/.upload }]
+        期待:
+          - 例外: VideoDirectory::NotFound
+
+      - 条件: 動画の置き場所が無いとき
+        期待:
+          - 例外: VideoDirectory::NotFound
+
+  - describe: VideoDirectory#source_path
+    ケース:
+      - 条件: title が ".." のとき
+        対象: { title: .. }
+        期待:
+          - 例外: ArgumentError
+
+      - 条件: title が空文字のとき
+        対象: { title: "" }
+        期待:
+          - 例外: ArgumentError
+
+      - 条件: title が "a/../b" のとき
+        対象: { title: a/../b }
+        期待:
+          - 例外: ArgumentError
+
+  - describe: VideoDirectory#store_hls
+    ケース:
+      - 条件: ブロックが成功したとき
+        対象: { title: foo }
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos/foo }]
+        ブロック:
+          - 関数: FileUtils.touch
+            引数: [{ 参照: ブロックの引数, パス: index.m3u8 }]
+        期待:
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo/hls/index.m3u8 }]
+            戻り値: true
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo/.hls }]
+            戻り値: false
+
+      - 条件: ブロックが失敗したとき
+        対象: { title: foo }
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos/foo }]
+        ブロック:
+          - 例外: RuntimeError
+        期待:
+          - 例外: RuntimeError
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo/hls/index.m3u8 }]
+            戻り値: false
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo/.hls }]
+            戻り値: false
+
+      - 条件: 前の hls があるとき
+        対象: { title: foo }
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [{ tmpdir: videos/foo/hls }]
+          - 関数: FileUtils.touch
+            引数: [{ tmpdir: videos/foo/hls/old.m3u8 }]
+        ブロック:
+          - 関数: FileUtils.touch
+            引数: [{ 参照: ブロックの引数, パス: index.m3u8 }]
+        期待:
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo/hls/index.m3u8 }]
+            戻り値: true
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo/hls/old.m3u8 }]
+            戻り値: false
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo/.hls }]
+            戻り値: false
+
+  - describe: VideoDirectory#remove
+    ケース:
+      - 条件: ほかの動画のディレクトリもあるとき
+        対象: { title: foo }
+        事前:
+          - 関数: FileUtils.mkdir_p
+            引数: [[{ tmpdir: videos/foo }, { tmpdir: videos/bar }]]
+          - 関数: FileUtils.touch
+            引数: [{ tmpdir: videos/foo/source.mp4 }]
+        期待:
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/foo }]
+            戻り値: false
+          - 関数: File.exist?
+            引数: [{ tmpdir: videos/bar }]
+            戻り値: true

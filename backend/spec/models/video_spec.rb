@@ -44,24 +44,12 @@ RSpec.describe Video, :aggregate_failures, type: :model do
     end
 
     context '動画のディレクトリが 1 つも無いとき' do
-      before do
-        FileUtils.mkdir_p(tmpdir.join('videos/.upload'))
-        create(:video, :tagged, title: 'foo')
-      end
+      before { create(:video, :tagged, title: 'foo') }
 
       specify do
-        expect(result).to be(false)
+        expect { result }.to raise_error(VideoDirectory::NotFound)
         expect(described_class.count).to eq(1)
         expect(TagVideoRelation.count).to eq(1)
-      end
-    end
-
-    context '動画の置き場所が無いとき' do
-      before { create(:video, title: 'foo') }
-
-      specify do
-        expect(result).to be(false)
-        expect(described_class.count).to eq(1)
       end
     end
   end
@@ -133,97 +121,6 @@ RSpec.describe Video, :aggregate_failures, type: :model do
       let(:attributes) { { title: 'bar' } }
 
       it { expect { result }.to raise_error(ActiveRecord::ReadonlyAttributeError) }
-    end
-  end
-
-  describe '#destroy' do
-    subject(:result) { video.destroy }
-
-    context 'ファイルと tag の関連があるとき' do
-      let(:video) { create(:video, :tagged, title: 'foo') }
-
-      before do
-        FileUtils.mkdir_p([tmpdir.join('videos/foo'), tmpdir.join('videos/bar')])
-        FileUtils.touch(tmpdir.join('videos/foo/source.mp4'))
-        create(:video, :tagged, title: 'bar')
-      end
-
-      specify do
-        result
-        expect(File.exist?(tmpdir.join('videos/foo'))).to be(false)
-        expect(File.exist?(tmpdir.join('videos/bar'))).to be(true)
-        expect(described_class.where(title: 'foo').count).to eq(0)
-        expect(TagVideoRelation.count).to eq(1)
-      end
-    end
-  end
-
-  describe '#source_path' do
-    subject(:result) { video.source_path }
-
-    context 'title が ".." のとき' do
-      let(:video) { build(:video, title: '..') }
-
-      it { expect { result }.to raise_error(ArgumentError) }
-    end
-
-    context 'title が空文字のとき' do
-      let(:video) { build(:video, title: '') }
-
-      it { expect { result }.to raise_error(ArgumentError) }
-    end
-
-    context 'title が "a/../b" のとき' do
-      let(:video) { build(:video, title: 'a/../b') }
-
-      it { expect { result }.to raise_error(ArgumentError) }
-    end
-  end
-
-  describe '#store_hls!' do
-    subject(:result) { video.store_hls!(&block) }
-
-    context 'ブロックが成功したとき' do
-      let(:video) { build(:video, title: 'foo') }
-      let(:block) { ->(argument) { FileUtils.touch(File.join(argument, 'index.m3u8')) } }
-
-      before { FileUtils.mkdir_p(tmpdir.join('videos/foo')) }
-
-      specify do
-        result
-        expect(File.exist?(tmpdir.join('videos/foo/hls/index.m3u8'))).to be(true)
-        expect(File.exist?(tmpdir.join('videos/foo/.hls'))).to be(false)
-      end
-    end
-
-    context 'ブロックが失敗したとき' do
-      let(:video) { build(:video, title: 'foo') }
-      let(:block) { ->(*) { raise RuntimeError } }
-
-      before { FileUtils.mkdir_p(tmpdir.join('videos/foo')) }
-
-      specify do
-        expect { result }.to raise_error(RuntimeError)
-        expect(File.exist?(tmpdir.join('videos/foo/hls/index.m3u8'))).to be(false)
-        expect(File.exist?(tmpdir.join('videos/foo/.hls'))).to be(false)
-      end
-    end
-
-    context '前の hls があるとき' do
-      let(:video) { build(:video, title: 'foo') }
-      let(:block) { ->(argument) { FileUtils.touch(File.join(argument, 'index.m3u8')) } }
-
-      before do
-        FileUtils.mkdir_p(tmpdir.join('videos/foo/hls'))
-        FileUtils.touch(tmpdir.join('videos/foo/hls/old.m3u8'))
-      end
-
-      specify do
-        result
-        expect(File.exist?(tmpdir.join('videos/foo/hls/index.m3u8'))).to be(true)
-        expect(File.exist?(tmpdir.join('videos/foo/hls/old.m3u8'))).to be(false)
-        expect(File.exist?(tmpdir.join('videos/foo/.hls'))).to be(false)
-      end
     end
   end
 end

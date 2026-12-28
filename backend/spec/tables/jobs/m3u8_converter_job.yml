@@ -1,11 +1,13 @@
 テスト:
   - describe: M3u8ConverterJob#perform
     ケース:
-      - 条件: store_hls! がブロックを呼んだとき
+      - 条件: store_hls がブロックを呼んだとき
         mock:
-          - 関数: Video#source_path
+          - 関数: Video#directory
+            戻り値: { mock: VideoDirectory }
+          - 関数: VideoDirectory#source_path
             戻り値: foo/source.mp4
-          - 関数: Video#store_hls!
+          - 関数: VideoDirectory#store_hls
             ブロックに渡す: work
         引数: { video: { mock: Video } }
         期待:

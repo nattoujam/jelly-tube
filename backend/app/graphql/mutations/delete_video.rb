@@ -5,7 +5,9 @@ module Mutations
     argument :id, ID, required: true
 
     def resolve(id:)
-      Video.find(id).destroy
+      video = Video.find(id)
+      video.destroy!
+      video.directory.remove
       { id: id }
     end
   end
